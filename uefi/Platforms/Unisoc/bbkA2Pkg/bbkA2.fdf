@@ -50,9 +50,8 @@ READ_LOCK_STATUS   = TRUE
   !include Include/APRIORI.inc
   !include Include/DXE.inc
 
-  # RAM Manager: turns the MemoryMapLib table into HOBs and installs the
-  # memory attribute regions DXE core needs.
-  INF SiliciumPkg/Drivers/RamManagerDxe/RamManagerDxe.inf
+  # No RamManagerDxe: without a board RamManagerLib it does nothing except free an
+  # uninitialised pointer, which hit the EFI system table.
 
   # SMBIOS
   INF MdeModulePkg/Universal/SmbiosDxe/SmbiosDxe.inf

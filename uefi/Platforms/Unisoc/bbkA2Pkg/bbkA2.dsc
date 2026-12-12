@@ -10,7 +10,7 @@
 #  gSiliciumEntryArgHobGuid HOB for DtPlatformDxe and BbkA2PayloadDxe.
 #
 #  The reusable EDK2/Silicium layer (SEC, DXE core, BDS, DtPlatformDxe,
-#  ArmGicDxe, TimerDxe, CpuDxe, RamManagerDxe, SMBIOS, ACPI infrastructure) is
+#  ArmGicDxe, TimerDxe, CpuDxe, SMBIOS, ACPI infrastructure) is
 #  taken unchanged from UniXNU/uefi-sheng's Silicon/Silicium; only the SoC and
 #  board layers below are specific to this port.  Layout follows the working
 #  UMS9621 port (_repos/e5-xnu/uefi/Platforms/Unisoc/e5Pkg).

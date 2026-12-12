@@ -50,8 +50,6 @@
 
 #define DEBUG_TAG "BBK-A2-BRINGUP: "
 
-STATIC VOID RestoreConfigTableInfo (VOID);
-STATIC VOID SaveConfigTableInfo (VOID);
 
 //
 // Upper bound for the memory-map dump.  The UMS9621 port saw 41 descriptors
@@ -206,8 +204,6 @@ DumpMemoryMap (
 //
 // UniXNU.efi file GUID (package/UniXNUPkg/Application/UniXNU/UniXNU.inf).
 //
-STATIC CHAR16  mFirmwareVendor[] = L"BBK";
-
 STATIC CONST EFI_GUID  mUnixnuFileGuid = {
   0x9B665204, 0xA133, 0x47A2, { 0x93, 0x96, 0x9E, 0x2B, 0x37, 0x0A, 0x4E, 0x25 }
 };
@@ -330,34 +326,6 @@ LaunchUnixnu (
 
 
 /**
-  gST->FirmwareVendor is observed to be a garbage value on this firmware
-  (0x6C617470 in the first UniXNU run), which makes UniXNU's very first log
-  line dereference it through "%s".  Repair it (and the table CRC) before
-  starting anything that may print it.
-**/
-STATIC
-VOID
-FixupSystemTable (
-  VOID
-  )
-{
-  UINTN  Ptr;
-
-  RestoreConfigTableInfo ();
-
-  Ptr = (UINTN)gST->FirmwareVendor;
-  DEBUG ((DEBUG_ERROR, "BBK-A2-DBG: gST->FirmwareVendor=0x%lx\n", (UINT64)Ptr));
-  if ((Ptr < 0x80000000ULL) || (Ptr >= 0xFFFF0000ULL)) {
-    gST->FirmwareVendor = mFirmwareVendor;
-    gST->Hdr.CRC32      = 0;
-    gBS->CalculateCrc32 ((VOID *)gST, sizeof (EFI_SYSTEM_TABLE), &gST->Hdr.CRC32);
-    DEBUG ((DEBUG_ERROR, "BBK-A2-DBG: gST->FirmwareVendor repaired to 0x%lx\n",
-            (UINT64)(UINTN)gST->FirmwareVendor));
-  }
-}
-
-
-/**
   Connect every controller handle.
 
   Our payload RAM disk is published during DXE dispatch, but its FAT driver
@@ -447,36 +415,6 @@ ProbeHighRam (VOID) {
   DEBUG ((DEBUG_ERROR, DEBUG_TAG "high DRAM probe: ok=%lu bad=%lu\n", Ok, Bad));
 }
 
-STATIC UINTN  mSavedTableEntries;
-STATIC VOID   *mSavedTable;
-
-STATIC
-VOID
-SaveConfigTableInfo (
-  VOID
-  )
-{
-  mSavedTableEntries = gST->NumberOfTableEntries;
-  mSavedTable        = gST->ConfigurationTable;
-}
-
-STATIC
-VOID
-RestoreConfigTableInfo (
-  VOID
-  )
-{
-  if ((mSavedTableEntries != 0) && (mSavedTable != NULL) &&
-      ((gST->NumberOfTableEntries != mSavedTableEntries) || (gST->ConfigurationTable != mSavedTable)))
-  {
-    DEBUG ((DEBUG_ERROR, DEBUG_TAG "restoring gST config table info: entries %u -> %u, table 0x%lx -> 0x%lx\n",
-            (UINT32)gST->NumberOfTableEntries, (UINT32)mSavedTableEntries,
-            (UINT64)(UINTN)gST->ConfigurationTable, (UINT64)(UINTN)mSavedTable));
-    gST->NumberOfTableEntries = mSavedTableEntries;
-    gST->ConfigurationTable   = mSavedTable;
-  }
-}
-
 STATIC
 VOID
 DumpConfigTables (
@@ -534,7 +472,6 @@ BbkA2OnEndOfDxe (
 
   DEBUG ((DEBUG_INFO, DEBUG_TAG "===== end of DXE dump complete =====\n"));
 
-  FixupSystemTable ();
   {
     EFI_EVENT  ReadyEvent;
 
@@ -574,11 +511,9 @@ BbkA2BringupInitialize (
   EFI_EVENT   EndOfDxeEvent;
 
   DEBUG ((DEBUG_INFO, DEBUG_TAG "driver loaded\n"));
-  SaveConfigTableInfo ();
   DumpPcds ();
   ProbeHighRam ();
   DumpConfigTables ();
-  FixupSystemTable ();
 
   //
   // Print the GOP early as well: if the firmware dies between here and

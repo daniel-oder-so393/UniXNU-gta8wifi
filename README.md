@@ -4,7 +4,8 @@ Unisoc T618 (UMS512), Mali-G52, 1200x1920 panel.
 
 **Status: not booting yet.** In the first test (2026-12-12) Samsung's bootloader loaded the image and jumped to it,
 but nothing appeared on the screen. Later tests (same day) stopped at the first stage colours: the boot shim had an unresolved
-address and crashed before the UEFI. With that fixed, the image reaches DXE in QEMU; it has not run on the tablet yet. The UEFI stage is adapted and built in CI; the kernel stage,
+address and crashed before the UEFI. With that fixed, the UEFI ran on the tablet: all drivers
+loaded, then the boot manager crashed (an uninitialised pointer in RamManagerDxe freed the system table; fixed, not re-tested on the tablet yet). The UEFI stage is adapted and built in CI; the kernel stage,
 storage, touch, GPU and Wi-Fi still hold the base board's values.
 
 ## Where this comes from

@@ -47,7 +47,7 @@ fi
 #   mu_basecore      MdePkg/MdeModulePkg/ArmPkg/EmbeddedPkg/ShellPkg/FatPkg
 #   mu_plus          MsCorePkg/MsGraphicsPkg/PcBdsPkg
 #   mu_oem_sample    (referenced by SiliciumPkg.dsc.inc)
-#   uefi-sheng       Silicon/Silicium (SEC, RamManagerDxe, SMBIOS, GOP helper)
+#   uefi-sheng       Silicon/Silicium (SEC, SMBIOS, GOP helper)
 #   this repository  Platforms/Unisoc and Silicon/Unisoc
 #   UniXNU core      package/ (UniXNUPkg) and drivers/DarwinBoot (DarwinBootPkg)
 #                    selected by BBK_A2_UNIXNU
