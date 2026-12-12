@@ -2,35 +2,15 @@
 #
   Debug serial port for the BbkA2 (Unisoc UMS512).
 
-  Three sinks.  Only the panel is readable today; the other two are kept
-  because they cost nothing once they are disabled (see below) and because
-  they are the channels we will use once their wiring is understood.
+  Two sinks.  UART1 (0x70100000) is deliberately not one of them: nobody can
+  read it on this tablet, and an access to an unclocked UART can hang the bus.
 
-   1. UART1 at 0x70100000 -- the SoC console UART (vendor DTS serial@70100000,
-      /chosen stdout-path, kernel cmdline console=ttyS1).  Stock firmware runs it at
-      921600 8n1, mainline Linux at 115200.  The physical test points are not
-      identified yet, so this sink is currently write-only and invisible.
-
-      The UART APB clock is never enabled, so the transmitter status bit
-      (UART_LSR.TX_OVER) never asserts and the original implementation burned
-      the full 256000 read timeout on *every* character.  With the MMU still
-      off in SEC each of those reads is a Device-memory access, so one
-      character of console output cost ~256000 uncached loads (~8 ms at
-      32 MHz APB, ~3 ms even at 200 MHz) and a single 80 column trace line
-      could cost the better part of a second.
-
-      Since the sink is invisible, that timeout buys nothing.  UartPutc now
-      runs a one-shot probe: the first character that does not see TX_OVER
-      within a short budget latches mUartDead and the UART is never polled
-      again for the rest of the boot.  If the UART does answer, behaviour is
-      exactly what it always was (poll for TX_OVER, then write TXD).
-
-   2. The ramoops console zone at 0xFFFB0000 -- a persistent-RAM buffer that
+   1. The ramoops console zone at 0xFFFB0000 -- a persistent-RAM buffer that
       survives a warm reset.  Android is supposed to mount it as
       /sys/fs/pstore/console-ramoops-0, but pstore currently recovers nothing
       from it, so it is written and not read.
 
-   3. The panel, which is the channel that actually works (see below).
+   2. The panel, which is the channel that actually works (see below).
 #
 
 */
@@ -42,18 +22,6 @@
 #include <SprdScanout.h>
 
 #include "SprdFont8x16.h"
-
-#define UART1_BASE           0x70100000ULL
-#define UART_TXD             0x00
-#define UART_LSR             0x08
-#define UART_LSR_TX_OVER     (1U << 15)
-//
-// One-shot probe budget.  At 32 MHz APB a 921600 baud character takes ~35 us,
-// so 20000 reads of a Device-memory register is several character times and is
-// plenty to see a transmitter that is actually clocked.  It is also only ~1/13
-// of the old per-character cost, and it is paid exactly once per boot.
-//
-#define UART_PROBE_TIMEOUT   20000U
 
 #define PRZ_SIG              0x43474244U
 #define PRZ_HDR              12U
@@ -78,11 +46,6 @@
 STATIC UINT32   mConsolePos;
 STATIC BOOLEAN  mConsoleWrapped;
 
-//
-// Set by the first character the UART fails to acknowledge; from then on the
-// UART is skipped entirely.  See the file header.
-//
-STATIC BOOLEAN  mUartDead;
 
 //
 // Framebuffer console.
@@ -294,40 +257,6 @@ FbConWrite (
   for (Index = 0; Index < NumberOfBytes; Index++) {
     FbPutc ((CHAR8)Buffer[Index]);
   }
-}
-
-STATIC
-VOID
-UartPutc (
-  IN CHAR8  C
-  )
-{
-  UINT32  Timeout;
-
-  //
-  // One-shot probe.  mUartDead is latched the first time the transmitter never
-  // reports TX_OVER, and from then on this function is a single flag test --
-  // the UART is not polled again for the rest of the boot.
-  //
-  if (!mUartDead) {
-    for (Timeout = 0; Timeout < UART_PROBE_TIMEOUT; Timeout++) {
-      if ((*(volatile UINT32 *)(UINTN)(UART1_BASE + UART_LSR) & UART_LSR_TX_OVER) != 0) {
-        break;
-      }
-    }
-
-    if (Timeout == UART_PROBE_TIMEOUT) {
-      mUartDead = TRUE;
-    } else {
-      *(volatile UINT32 *)(UINTN)(UART1_BASE + UART_TXD) = (UINT32)(UINT8)C;
-      return;
-    }
-  }
-
-  //
-  // Dead sink: nothing to write.  The byte is still kept in the ramoops zone
-  // and on the panel by the caller.
-  //
 }
 
 STATIC
@@ -683,7 +612,6 @@ SerialPortWrite (
   ConsoleAdopt ();
 
   for (Index = 0; Index < NumberOfBytes; Index++) {
-    UartPutc ((CHAR8)Buffer[Index]);
     ConsolePutc ((CHAR8)Buffer[Index]);
   }
 

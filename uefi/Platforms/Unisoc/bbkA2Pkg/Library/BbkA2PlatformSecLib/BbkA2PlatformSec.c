@@ -3,8 +3,9 @@
 
   These are deliberately bare metal: at this point in the boot nothing is
   initialised, so no library other than the ones already linked into SEC may be
-  used. The panel and UART1 are both already live when cboot hands over, so they
-  are written to directly.
+  used. The panel is already live when lk hands over, so
+  it is written to directly. UART1 is not touched: nobody can read it on this
+  tablet, and an access to an unclocked UART can hang the bus.
 
   The C hook paints the panel magenta and holds it for two seconds. Each
   colour on screen is a stage marker: cyan means the assembly hook ran,
@@ -18,11 +19,6 @@
 #include <Library/PlatformSecLib.h>
 
 #include <SprdScanout.h>
-
-#define BBK_A2_UART1_BASE   0x70100000U   // vendor DTS serial@70100000
-#define BBK_A2_UART_TXD     0x00U
-#define BBK_A2_UART_LSR     0x08U
-#define BBK_A2_UART_LSR_TX_OVER  (1U << 15)
 
 #define BBK_A2_HOLD_TICKS   (26000000ULL * 2ULL)   // 2 s at the 26 MHz counter
 
@@ -72,26 +68,6 @@ BbkA2Hold (
 }
 
 /**
-  Poll the transmitter and write one byte to UART1.
-**/
-STATIC
-VOID
-BbkA2Putc (
-  IN CHAR8  Char
-  )
-{
-  volatile UINT32  *Uart;
-  UINT32           Timeout;
-
-  Uart    = (volatile UINT32 *)(UINTN)BBK_A2_UART1_BASE;
-  Timeout = 256000;
-  while ((Timeout-- != 0) && ((Uart[BBK_A2_UART_LSR / 4] & BBK_A2_UART_LSR_TX_OVER) == 0)) {
-  }
-
-  *(volatile UINT8 *)(UINTN)(BBK_A2_UART1_BASE + BBK_A2_UART_TXD) = (UINT8)Char;
-}
-
-/**
   Platform specific C initialisation, called from SecMain before the serial
   port is brought up.
 **/
@@ -100,13 +76,6 @@ PlatformInitialize (
   VOID
   )
 {
-  STATIC CONST CHAR8  Banner[] = "BbkA2SEC: platform C code reached\r\n";
-  UINTN               Index;
-
   BbkA2Paint (0xF81F, 0x00FF00FF);   // magenta
-  for (Index = 0; Banner[Index] != 0; Index++) {
-    BbkA2Putc (Banner[Index]);
-  }
-
   BbkA2Hold (BBK_A2_HOLD_TICKS);
 }
