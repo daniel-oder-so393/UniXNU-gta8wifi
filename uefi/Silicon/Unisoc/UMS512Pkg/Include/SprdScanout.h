@@ -14,6 +14,18 @@
 #define SCANOUT_WIDTH           1200U
 #define SCANOUT_HEIGHT          1920U
 
+// Text cursor shared by every module that links the debug serial library; each
+// has its own globals, and a private cursor made each one clear the screen.
+// Lives in the reserved "Firmware alignment gap"; SEC clears Magic at power-on.
+#define SCANOUT_CURSOR          ((volatile SPRD_TEXT_CURSOR *)(UINTN)0x807C0000U)
+#define SCANOUT_CURSOR_MAGIC    0x43525352U
+
+typedef struct {
+  UINT32  Magic;
+  UINT32  Row;
+  UINT32  Col;
+} SPRD_TEXT_CURSOR;
+
 typedef struct {
   UINT32  Base;
   UINT32  BytesPerPixel;

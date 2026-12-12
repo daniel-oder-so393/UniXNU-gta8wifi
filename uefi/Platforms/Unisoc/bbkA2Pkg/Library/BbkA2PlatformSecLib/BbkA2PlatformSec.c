@@ -76,6 +76,7 @@ PlatformInitialize (
   VOID
   )
 {
+  SCANOUT_CURSOR->Magic = 0;
   BbkA2Paint (0xF81F, 0x00FF00FF);   // magenta
   BbkA2Hold (BBK_A2_HOLD_TICKS);
 }

@@ -81,7 +81,6 @@ STATIC BOOLEAN  mConsoleWrapped;
 STATIC SPRD_SCANOUT  mScanout;
 STATIC UINT32   mFbRow;
 STATIC UINT32   mFbCol;
-STATIC BOOLEAN  mFbReady;
 
 STATIC
 VOID
@@ -246,17 +245,23 @@ FbConWrite (
 {
   UINTN  Index;
 
-  if (mFbReady == 0) {
-    mScanout = SprdGetScanout ();
+  mScanout = SprdGetScanout ();
+  if (SCANOUT_CURSOR->Magic != SCANOUT_CURSOR_MAGIC) {
     FbClear ();
-    mFbRow   = 0;
-    mFbCol   = 0;
-    mFbReady = TRUE;
+    SCANOUT_CURSOR->Row   = 0;
+    SCANOUT_CURSOR->Col   = 0;
+    SCANOUT_CURSOR->Magic = SCANOUT_CURSOR_MAGIC;
   }
+
+  mFbRow = SCANOUT_CURSOR->Row;
+  mFbCol = SCANOUT_CURSOR->Col;
 
   for (Index = 0; Index < NumberOfBytes; Index++) {
     FbPutc ((CHAR8)Buffer[Index]);
   }
+
+  SCANOUT_CURSOR->Row = mFbRow;
+  SCANOUT_CURSOR->Col = mFbCol;
 }
 
 STATIC
