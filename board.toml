@@ -148,11 +148,8 @@ psci_method = "smc"
 cpu_regs = "0,0x100,0x200,0x300,0x400,0x500,0x600,0x700"
 
 
-# Factory MAC bytes read from this tablet's prodnv, not an emulated network service.
-# MobileGestalt checks these chosen properties before waiting for IONetworkController.
-[adt.chosen.bytes]
-mac-address-wifi0 = "000000000000"
-mac-address-bluetooth0 = "000000000000"
+# wifi0/bluetooth0 MAC bytes belong in local.toml: read them from your own
+# tablet, never commit them.
 
 [adt.chosen.u32]
 # MobileGestalt reads this from /chosen; it must be a typed LE U32, not a
@@ -165,12 +162,10 @@ display-scale = 2
 artwork-display-gamut = "sRGB"
 
 [userdata]
-# GPT entry measured on hardware (see the UEFI GPT walk in the bring-up log).
-# The eMMC exposes 512-byte sectors and the GPT LBA unit is 512 bytes:
-#   last_lba - first_lba + 1 = 0xD5C87DF sectors = 109456 MiB = 114,773,966,336 B
-# and EXT_CSD SEC_COUNT (0xE8F8000) = last usable LBA + 34 backup-GPT sectors.
-first_lba = 0x132F800
-last_lba = 0xE8F7FDE
+# From GTA8WIFI_EUR_OPEN.pit (32 GB model).  Check against the tablet's own GPT
+# before any write: other storage sizes end elsewhere.
+first_lba = 0xEB9800
+last_lba = 0x3A3DFDE
 lba_bytes = 512
 windows = [
   { name = "OS", component = "OS" },

@@ -1,26 +1,21 @@
 /*
- * BBK / EEBBK A2, X2, X2P tablet device tree.
+ * Samsung Galaxy Tab A8 (SM-X200, gta8wifi) device tree, from the EEBBK A2 one.
  *
- * Board: ums512_1h190 (TWRP device tree: hxzbaka/twrp_device_eebbk_ums512_1h190-A2)
- * SoC:   Unisoc UMS512 / SharkL5Pro (T610 family), 2 GiB DRAM at 0x80000000
- *
- * All values below come from the vendor boot.bin appended DTB
- * (analysis/extracted/boot/boot-dtb.dtb, decompiled to boot-dtb.dts).
+ * Reserved memory comes from the X200XXS6DYG6 boot DTB and dtbo #4.
+ * NOT ported yet: the platform node (touch, keys, I2C) is still the A2's.
  */
 
 /dts-v1/;
 /include/ "ums512.dtsi"
 
 / {
-	model = "BBK A2 / X2 / X2P (ums512_1h190)";
-	compatible = "eebbk,ums512-1h190", "sprd,ums512";
+	model = "Samsung Galaxy Tab A8 (SM-X200)";
+	compatible = "samsung,gta8wifi", "sprd,ums512";
 
-	/* 1 GiB: U-Boot reports "DRAM: 1 GiB" (two 512 MiB banks) and the UEFI
- * MemoryMapLib now describes the full runtime-FDT span 0x80000000..0x17FFFF000.
- * says 2 GiB, which does not match this board. */
+	/* Lower bound only; the installed RAM size has not been read yet. */
 	memory@80000000 {
 		device_type = "memory";
-		reg = <0 0x80000000 0x1 0x00000000>;   /* 4 GiB: size hi/lo cells */
+		reg = <0 0x80000000 0 0x80000000>;
 	};
 
 	chosen {
@@ -29,9 +24,8 @@
 		/* The offline keystore profile only publishes when the chosen node
 		 * carries this flag and the RAM disk is exactly 32 MiB. */
 		ephemeral-storage = <1>;
-		/* The offline keystore derives its device identity from this factory
-		 * MAC; without it the identity query returns nothing and keybag
-		 * crypto fails with -8. */
+		/* Placeholder; the offline keystore needs a MAC to derive an identity.
+		 * The tablet's own address is never committed. */
 		mac-address-bluetooth0 = [11 22 33 44 55 66];
 	};
 
@@ -58,14 +52,17 @@
 		sipc: sipc-mem@87800000 {
 			reg = <0 0x87800000 0 0x800000>;
 		};
-		sensorhub: sensorhub-mem@88000000 {
-			reg = <0 0x88000000 0 0x1000000>;
+		spddr: sp-ddr-mem@88000000 {
+			reg = <0 0x88000000 0 0x300000>;
+		};
+		sipcss: sipc_ss-mem@88300000 {
+			reg = <0 0x88300000 0 0x80000>;
 		};
 		audiodsp: audiodsp-mem@89000000 {
 			reg = <0 0x89000000 0 0x600000>;
 		};
 		cp: cp-mem@89600000 {
-			reg = <0 0x89600000 0 0x4900000>;
+			reg = <0 0x89600000 0 0x5500000>;
 		};
 		iq: iq-mem@90000000 {
 			compatible = "sprd,iq-mem";
@@ -75,7 +72,31 @@
 			reg = <0 0x94000000 0 0x40000>;
 		};
 		tos: tos-mem@94040000 {
-			reg = <0 0x94040000 0 0x400000>;
+			reg = <0 0x94040000 0 0x5fc0000>;
+		};
+		sh: sh-mem@9a000000 {
+			reg = <0 0x9a000000 0 0x100000>;
+		};
+		logo: logobuffer@9e000000 {
+			reg = <0 0x9e000000 0 0x9e4000>;
+		};
+		drm: drm-mem@e32ae000 {
+			reg = <0 0xe32ae000 0 0xc800000>;
+		};
+		faceid: faceid-mem@efaae000 {
+			reg = <0 0xefaae000 0 0x500000>;
+		};
+		protected: protected-mem@effae000 {
+			reg = <0 0xeffae000 0 0x2000>;
+		};
+		vdsp: vdsp-mem@f09ae000 {
+			reg = <0 0xf09ae000 0 0x3700000>;
+		};
+		fb: framebuffer-mem@fd708000 {
+			reg = <0 0xfd708000 0 0x1e5a000>;
+		};
+		wb: writeback-mem@ff562000 {
+			reg = <0 0xff562000 0 0xa1e000>;
 		};
 		ramoops: ramoops@fff80000 {
 			compatible = "ramoops";

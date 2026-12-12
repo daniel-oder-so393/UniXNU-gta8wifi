@@ -29,3 +29,4 @@
   ArmPkg/ArmPkg.dec
   MdePkg/MdePkg.dec
   SiliciumPkg/SiliciumPkg.dec
+  UMS512Pkg/UMS512Pkg.dec

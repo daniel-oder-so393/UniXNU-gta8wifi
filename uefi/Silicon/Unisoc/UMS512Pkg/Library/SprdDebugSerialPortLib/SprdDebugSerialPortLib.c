@@ -39,6 +39,8 @@
 #include <Library/BaseLib.h>
 #include <Library/SerialPortLib.h>
 
+#include <SprdScanout.h>
+
 #include "SprdFont8x16.h"
 
 #define UART1_BASE           0x70100000ULL
@@ -85,15 +87,9 @@ STATIC BOOLEAN  mUartDead;
 //
 // Framebuffer console.
 //
-// The panel is the only output channel that needs no reboot to read.  LK
-// leaves the DPU scanning out 0x9e000000 (logobuffer) at 1200x1920.  The pixel
-// format is TODO(hardware): this file assumes RGB565/2-byte pixels; if the DPU
-// scans 32 bpp the text below is garbled but harmless.
-// pitch, and the backlight is already on when it jumps to us, so text written
-// there is visible while the firmware is still running.  A hang then shows up
-// as the last line on the screen instead of costing a power cycle.
-//
-// Geometry and pixel format measured from bare metal; see the M0 report.
+// The panel is the only output channel that needs no reboot to read, so a hang
+// shows up as the last line on the screen.  Address and pixel size come from
+// the DPU (SprdScanout.h); Samsung's lk may differ from the base board's cboot.
 //
 // While SEC runs with the MMU off every framebuffer access is Device memory,
 // so the number of loads and stores here is what decides whether a debug trace
@@ -105,60 +101,37 @@ STATIC BOOLEAN  mUartDead;
 // Neither changes a single visible pixel.
 //
 
-#define FB_BASE     0x9e000000ULL
-#define FB_WIDTH    1200U
-#define FB_HEIGHT   1920U
-#define FB_STRIDE   (FB_WIDTH * 2U)
+#define FB_WIDTH    SCANOUT_WIDTH
+#define FB_HEIGHT   SCANOUT_HEIGHT
+#define FB_STRIDE   (FB_WIDTH * mScanout.BytesPerPixel)
 #define FB_COLS     (FB_WIDTH / 8U)
 #define FB_ROWS     (FB_HEIGHT / 16U)
 #define FB_CELL_W   8U
 #define FB_CELL_H   16U
-#define FB_BG       0x0000U
-#define FB_FG       0xffffU
 //
-// Both FB_BASE (0x9e000000) and FB_STRIDE (2400) are multiples of 8, so every
+// The base (checked) and FB_STRIDE (2400 or 4800) are multiples of 8, so every
 // row starts on an 8 byte boundary and a whole row can be moved or filled a
 // UINT64 at a time.
 //
 #define FB_ROW_WORDS  (FB_STRIDE / 8U)
 
+STATIC SPRD_SCANOUT  mScanout;
 STATIC UINT32   mFbRow;
 STATIC UINT32   mFbCol;
 STATIC BOOLEAN  mFbReady;
 
 STATIC
 VOID
-FbFillSpan (
-  IN UINT32  X,
-  IN UINT32  Y,
-  IN UINT32  Width,
-  IN UINT16  Color
+FbClearRow (
+  IN UINT32  Y
   )
 {
-  volatile UINT16  *Pixel;
   volatile UINT64  *Word;
-  UINT64           Value;
   UINT32           Index;
 
-  Pixel = (volatile UINT16 *)(UINTN)(FB_BASE + (UINT64)Y * FB_STRIDE + (UINT64)X * 2U);
-
-  if ((X == 0) && (Width == FB_WIDTH)) {
-    //
-    // Whole row, 8 byte aligned: fill it with 64 bit stores instead of 320
-    // 16 bit ones.  Same bytes on the panel.
-    //
-    Word  = (volatile UINT64 *)(VOID *)Pixel;
-    Value = ((UINT64)Color << 48) | ((UINT64)Color << 32) |
-            ((UINT64)Color << 16) | (UINT64)Color;
-    for (Index = 0; Index < FB_ROW_WORDS; Index++) {
-      Word[Index] = Value;
-    }
-
-    return;
-  }
-
-  for (Index = 0; Index < Width; Index++) {
-    Pixel[Index] = Color;
+  Word = (volatile UINT64 *)(UINTN)(mScanout.Base + (UINT64)Y * FB_STRIDE);
+  for (Index = 0; Index < FB_ROW_WORDS; Index++) {
+    Word[Index] = 0;
   }
 }
 
@@ -171,7 +144,7 @@ FbClear (
   UINT32  Y;
 
   for (Y = 0; Y < FB_HEIGHT; Y++) {
-    FbFillSpan (0, Y, FB_WIDTH, FB_BG);
+    FbClearRow (Y);
   }
 }
 
@@ -203,15 +176,15 @@ FbScroll (
   UINT32           Index;
 
   for (Row = FB_CELL_H; Row < FB_HEIGHT; Row++) {
-    Dst = (volatile UINT64 *)(UINTN)(FB_BASE + (UINT64)(Row - FB_CELL_H) * FB_STRIDE);
-    Src = (volatile UINT64 *)(UINTN)(FB_BASE + (UINT64)Row * FB_STRIDE);
+    Dst = (volatile UINT64 *)(UINTN)(mScanout.Base + (UINT64)(Row - FB_CELL_H) * FB_STRIDE);
+    Src = (volatile UINT64 *)(UINTN)(mScanout.Base + (UINT64)Row * FB_STRIDE);
     for (Index = 0; Index < FB_ROW_WORDS; Index++) {
       Dst[Index] = Src[Index];
     }
   }
 
   for (Row = FB_HEIGHT - FB_CELL_H; Row < FB_HEIGHT; Row++) {
-    FbFillSpan (0, Row, FB_WIDTH, FB_BG);
+    FbClearRow (Row);
   }
 }
 
@@ -220,12 +193,12 @@ VOID
 FbGlyph (
   IN UINT32  Col,
   IN UINT32  Row,
-  IN UINT8   Ch,
-  IN UINT16  Fg
+  IN UINT8   Ch
   )
 {
   CONST UINT8     *Bits;
-  volatile UINT16 *Line;
+  UINTN           Line;
+  UINT32          Pixel;
   UINT32          X;
   UINT32          Y;
 
@@ -245,23 +218,24 @@ FbGlyph (
   Bits = &font8x16[(Ch - FONT_FIRST) * 16];
 
   //
-  // The destination address advances by FB_STRIDE per scanline and by 2 per
+  // The destination address advances by FB_STRIDE per scanline and by a pixel per
   // column, so it can be carried in a pointer instead of being recomputed from
   // scratch for each of the 128 pixels.
   //
-  Line = (volatile UINT16 *)(UINTN)(FB_BASE +
-                                    (UINT64)(Row * FB_CELL_H) * FB_STRIDE +
-                                    (UINT64)(Col * FB_CELL_W) * 2U);
+  Line = (UINTN)(mScanout.Base + (UINT64)(Row * FB_CELL_H) * FB_STRIDE +
+                 (UINT64)(Col * FB_CELL_W) * mScanout.BytesPerPixel);
   for (Y = 0; Y < FB_CELL_H; Y++) {
     for (X = 0; X < FB_CELL_W; X++) {
-      if ((Bits[Y] & (UINT8)(0x80 >> X)) != 0) {
-        Line[X] = Fg;
+      // White and black are all-ones and all-zeroes in both formats.
+      Pixel = ((Bits[Y] & (UINT8)(0x80 >> X)) != 0) ? MAX_UINT32 : 0;
+      if (mScanout.BytesPerPixel == 2) {
+        ((volatile UINT16 *)Line)[X] = (UINT16)Pixel;
       } else {
-        Line[X] = FB_BG;
+        ((volatile UINT32 *)Line)[X] = Pixel;
       }
     }
 
-    Line = (volatile UINT16 *)(UINTN)((UINTN)Line + FB_STRIDE);
+    Line += FB_STRIDE;
   }
 }
 
@@ -283,7 +257,7 @@ FbPutc (
   } else if (Ch == 0x09) {
     mFbCol = (mFbCol + 4U) & ~3U;
   } else if ((Ch >= 0x20) && (Ch < 0x7f)) {
-    FbGlyph (mFbCol, mFbRow, Ch, FB_FG);
+    FbGlyph (mFbCol, mFbRow, Ch);
     mFbCol++;
   } else {
     return;
@@ -310,6 +284,7 @@ FbConWrite (
   UINTN  Index;
 
   if (mFbReady == 0) {
+    mScanout = SprdGetScanout ();
     FbClear ();
     mFbRow   = 0;
     mFbCol   = 0;

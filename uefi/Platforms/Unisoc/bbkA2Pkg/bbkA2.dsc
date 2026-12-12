@@ -111,11 +111,11 @@
   #
   # SMBIOS.
   #
-  gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemManufacturer|"BBK"
-  gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemModel|"A2"
-  gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemRetailModel|"bbk-a2"
-  gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemRetailSku|"ums512_1h190"
-  gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemBoardModel|"ums512_1h190"
+  gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemManufacturer|"Samsung"
+  gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemModel|"Galaxy Tab A8"
+  gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemRetailModel|"SM-X200"
+  gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemRetailSku|"gta8wifi"
+  gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemBoardModel|"ums512_25c10"
 
   #
   # Panel: 1200x1920 (U-Boot DTS lcd_himax8279_boe_mipi_fhd_bbk_H190).

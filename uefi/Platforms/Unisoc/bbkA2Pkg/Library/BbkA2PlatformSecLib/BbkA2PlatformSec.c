@@ -17,8 +17,7 @@
 #include <Uefi.h>
 #include <Library/PlatformSecLib.h>
 
-#define BBK_A2_FB_BASE      0x9E000000U   // U-Boot logobuffer (vendor DTS)
-#define BBK_A2_FB_PIXELS    (1200U * 1920U)   // panel from U-Boot DTS lcd_himax8279_boe
+#include <SprdScanout.h>
 
 #define BBK_A2_UART1_BASE   0x70100000U   // vendor DTS serial@70100000
 #define BBK_A2_UART_TXD     0x00U
@@ -28,22 +27,28 @@
 #define BBK_A2_HOLD_TICKS   (26000000ULL * 2ULL)   // 2 s at the 26 MHz counter
 
 /**
-  Fill the whole panel with one RGB565 colour.
+  Fill the whole panel with one colour.
 
-  @param[in] Colour  RGB565 pixel value.
+  @param[in] Rgb565  Value for a 16 bpp panel layer.
+  @param[in] Xrgb    Value for a 32 bpp panel layer.
 **/
 STATIC
 VOID
 BbkA2Paint (
-  IN UINT16  Colour
+  IN UINT16  Rgb565,
+  IN UINT32  Xrgb
   )
 {
-  volatile UINT16  *Pixel;
-  UINT32           Index;
+  SPRD_SCANOUT  Scanout;
+  UINT32        Index;
 
-  Pixel = (volatile UINT16 *)(UINTN)BBK_A2_FB_BASE;
-  for (Index = 0; Index < BBK_A2_FB_PIXELS; Index++) {
-    Pixel[Index] = Colour;
+  Scanout = SprdGetScanout ();
+  for (Index = 0; Index < SCANOUT_WIDTH * SCANOUT_HEIGHT; Index++) {
+    if (Scanout.BytesPerPixel == 2) {
+      ((volatile UINT16 *)(UINTN)Scanout.Base)[Index] = Rgb565;
+    } else {
+      ((volatile UINT32 *)(UINTN)Scanout.Base)[Index] = Xrgb;
+    }
   }
 }
 
@@ -98,7 +103,7 @@ PlatformInitialize (
   STATIC CONST CHAR8  Banner[] = "BbkA2SEC: platform C code reached\r\n";
   UINTN               Index;
 
-  BbkA2Paint (0xF81F);   // magenta
+  BbkA2Paint (0xF81F, 0x00FF00FF);   // magenta
   for (Index = 0; Banner[Index] != 0; Index++) {
     BbkA2Putc (Banner[Index]);
   }

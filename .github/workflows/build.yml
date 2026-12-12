@@ -295,12 +295,18 @@ jobs:
           python ./unixnu status -D "$GITHUB_WORKSPACE" --out "$GITHUB_WORKSPACE/out" | tee "$GITHUB_WORKSPACE/status.txt"
           grep -q "profile  soc" "$GITHUB_WORKSPACE/status.txt"
 
+      - name: Memory map and debug CLI tests
+        run: |
+          set -eux
+          python3 scripts/tests/test-memory-map.py
+          cargo test --manifest-path tools/x200/Cargo.toml
+
       - name: Compile device tree
         run: |
           set -eux
           mkdir -p build
           dtc -I dts -O dtb -i soc/UniXNU-ums512-common/dts -o build/bbk-a2-device-tree.dtb dts/bbk-a2.dts
-          dtc -I dtb -O dts build/bbk-a2-device-tree.dtb | grep -q 'eebbk,ums512-1h190'
+          dtc -I dtb -O dts build/bbk-a2-device-tree.dtb | grep -q 'samsung,gta8wifi'
           ls -l build/bbk-a2-device-tree.dtb
 
       - name: Status in job summary

@@ -62,6 +62,10 @@ LzmaUefiDecompress (
 #include <Protocol/DevicePath.h>
 
 #define RAM_BLOCK_SIZE  512
+// Mapped ramdisk window; must match "Initrd" in MemoryMapLib.
+#define INITRD_WINDOW_START  0x82100000ULL
+#define INITRD_WINDOW_END    0x87500000ULL
+#define PAYLOAD_LOAD_BASE    0x83000000ULL
 #define DEBUG_TAG       "BBKA2PAYLOAD: "
 
 STATIC VOID DumpGst (IN CONST CHAR8 *Where);
@@ -219,6 +223,11 @@ PublishInitrd (
     return;
   }
 
+  if ((Start < INITRD_WINDOW_START) || (End > INITRD_WINDOW_END)) {
+    DEBUG ((DEBUG_ERROR, DEBUG_TAG "initrd is outside the mapped window, ignored\n"));
+    return;
+  }
+
   if (((End - Start) % RAM_BLOCK_SIZE) != 0) {
     DEBUG ((DEBUG_ERROR, DEBUG_TAG "initrd tail %u bytes beyond the last whole sector, rounded down\n",
             (UINT32)((End - Start) % RAM_BLOCK_SIZE)));
@@ -248,7 +257,7 @@ PublishInitrd (
                &ScratchSize
                );
     DEBUG ((DEBUG_ERROR, DEBUG_TAG "LZMA payload: size %u scratch %u (%r)\n", DestSize, ScratchSize, Status));
-    if (!EFI_ERROR (Status) && (DestSize != 0) && (DestSize <= 0x05000000)) {
+    if (!EFI_ERROR (Status) && (DestSize != 0) && (DestSize <= INITRD_WINDOW_END - PAYLOAD_LOAD_BASE)) {
       Scratch = AllocatePool (ScratchSize);
       if (Scratch != NULL) {
         Status = LzmaUefiDecompress (
@@ -356,38 +365,6 @@ BbkA2PayloadInitialize (
 
   DumpGst ("payload-enter");
   DEBUG ((DEBUG_ERROR, DEBUG_TAG "device tree at 0x%lx, %u bytes\n", Fdt, (UINT32)FdtTotalSize ((VOID *)(UINTN)Fdt)));
-
-  //
-  // Fallback source: a bare FAT volume that mk-boot-payload.py appended to
-  // the boot blob behind a "BBK2" magic header.  TODO: BootShim does not rescue
-  // this blob yet, so with the current shim the scan below finds nothing and
-  // the /chosen initrd path is the only working one.  When the rescue is added
-  // it should stage the blob at 0x95000000 (MemoryMapLib maps that window).
-  //
-  {
-    UINT8   *Scan;
-    BOOLEAN Found;
-
-    Found = FALSE;
-    for (Scan = (UINT8 *)0x95000000; Scan < (UINT8 *)0x9A000000; Scan += 4096) {
-      if ((Scan[0] == 'B') && (Scan[1] == 'B') && (Scan[2] == 'K') && (Scan[3] == '2')) {
-        UINT64  Size = ReadUnaligned64 ((UINT64 *)(Scan + 4));
-
-        if ((Size >= RAM_BLOCK_SIZE) && (Size <= (0x05000000 - 12)) &&
-            (((UINTN)Scan + 12 + Size) <= 0x9A000000))
-        {
-          DEBUG ((DEBUG_ERROR, DEBUG_TAG "BBK2 ramdisk at 0x%lx, %lu bytes\n", (UINT64)(UINTN)Scan, Size));
-          PublishRamDisk (Scan + 12, (UINTN)Size);
-          Found = TRUE;
-          break;
-        }
-      }
-    }
-
-    if (Found) {
-      return EFI_SUCCESS;
-    }
-  }
 
   //
   // Diagnostic: dump the raw bytes at the expected payload-tail magic

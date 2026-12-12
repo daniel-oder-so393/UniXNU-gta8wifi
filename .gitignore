@@ -8,3 +8,19 @@
 __pycache__/
 *.pyc
 .DS_Store
+/tools/x200/target/
+
+# iOSOnAnd tracker: keys and the CLI stay out of the repo.
+.env
+.env.*
+cli.mjs
+TRACKER_QUEUE.md
+
+# Apple and Samsung files are never committed.
+*.ipsw
+*.img
+*.im4p
+*.kc
+*.dmg
+*.tar.md5
+*.pit

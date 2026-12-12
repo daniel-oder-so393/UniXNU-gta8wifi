@@ -1,0 +1,6 @@
+[package]
+name = "x200"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-only"
+description = "One debug entry point for the SM-X200 port; wraps op10tool and oneios-tool"

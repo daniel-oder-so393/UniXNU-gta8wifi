@@ -15,12 +15,11 @@
 #include <AsmMacroLib.h>
 
 // 0x9E000000 is the U-Boot logobuffer (vendor DTS logobuffer@9e000000); the
-// panel is 1200x1920, so 2304000 halfwords are painted starting there.  The
-// pixel format is TODO(hardware): this hook writes RGB565 halfwords.
+// panel is 1200x1920 at 32 bpp, so 2304000 (0x232800) words are painted.
 #define BBK_A2_FB_MOVZ_HI   0x9E00
 #define BBK_A2_FB_PIXELS_LO 0x2800
-#define BBK_A2_FB_PIXELS_HI 0x0232
-#define BBK_A2_RGB565_CYAN  0x07FF
+#define BBK_A2_FB_PIXELS_HI 0x0023
+#define BBK_A2_XRGB_CYAN    0xFFFF
 
 // Two seconds of the 26 MHz architectural counter, split for movz/movk.
 #define BBK_A2_HOLD_LO      0x7500
@@ -28,11 +27,11 @@
 
 ASM_FUNC (PlatformAssemblyInitialize)
   movz  x0, #BBK_A2_FB_MOVZ_HI, lsl #16
-  movz  w1, #BBK_A2_RGB565_CYAN
+  movz  w1, #BBK_A2_XRGB_CYAN
   movz  w2, #BBK_A2_FB_PIXELS_LO
   movk  w2, #BBK_A2_FB_PIXELS_HI, lsl #16
 1:
-  strh  w1, [x0], #2
+  str   w1, [x0], #4
   subs  x2, x2, #1
   b.ne  1b
 

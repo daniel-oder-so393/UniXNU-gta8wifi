@@ -12,3 +12,4 @@
 
 [Packages]
   MdePkg/MdePkg.dec
+  UMS512Pkg/UMS512Pkg.dec
