@@ -2,7 +2,8 @@
 
 Unisoc T618 (UMS512), Mali-G52, 1200x1920 panel.
 
-**Status: nothing has run on the tablet yet.** The UEFI stage is adapted and built in CI; the kernel stage,
+**Status: not booting yet.** In the first test (2026-12-12) Samsung's bootloader loaded the image and jumped to it,
+but nothing appeared on the screen. The UEFI stage is adapted and built in CI; the kernel stage,
 storage, touch, GPU and Wi-Fi still hold the base board's values.
 
 ## Where this comes from

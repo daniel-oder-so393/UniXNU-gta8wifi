@@ -51,9 +51,18 @@ def build(stock, ours):
     header[576:608] = image_id(new)
     out = bytes(header) + b''.join(map(pad, new)) + TRAILER
     assert len(out) <= PARTITION, 'does not fit the partition'
-    out = out.ljust(PARTITION, b'\0')  # also clears the stock AVB footer
+    # Keep Samsung's signed vbmeta and footer.  Without them its bootloader stops
+    # verifying at `recovery`, passes no vbmeta values on, and Android boot-loops.
+    # The hash no longer matches, which an unlocked bootloader tolerates.
+    assert len(stock) == PARTITION and stock[-64:-60] == b'AVBf', 'stock image has no AVB footer'
+    vbmeta, size = struct.unpack('>QQ', stock[-44:-28])
+    assert stock[vbmeta:vbmeta + 4] == b'AVB0', 'stock vbmeta not found'
+    assert len(out) <= vbmeta, 'our image would overwrite the vbmeta'
+    out = bytearray(out.ljust(PARTITION, b'\0'))
+    out[vbmeta:vbmeta + size] = stock[vbmeta:vbmeta + size]
+    out[-64:] = stock[-64:]
     assert parse(out)[1] == new
-    return out
+    return bytes(out)
 
 
 if __name__ == '__main__':

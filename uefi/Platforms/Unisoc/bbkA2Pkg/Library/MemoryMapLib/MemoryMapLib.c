@@ -5,7 +5,8 @@
 
     0x80080000  Samsung lk enters the boot.img kernel field here (lk+0xd678).
     0x80800000  UEFI FD, 4 MiB; BootShim copies it there.
-    0x82000000  merged FDT (x0).
+    0x83F00000  merged FDT (x0), inside the Initrd window (uboot_log, SM-X200).
+    0xA0000000  where lk puts the ramdisk; not reserved, we do not use it yet.
     0x9E000000  logobuffer, the panel framebuffer.
 
   DRAM above 4 GiB is left out: the tablet ships in more than one RAM size and

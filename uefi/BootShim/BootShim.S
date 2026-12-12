@@ -72,6 +72,16 @@
 .set SHIM_BASE, 0x80080000
 
 //
+//  On for the first SM-X200 tests: the first one showed nothing at all, so the
+//  shim has to show how far it gets.  Samsung's lk logs "Using LCD frambuffer at
+//  0x9e000000" (uboot_log).  Last colour left on screen:
+//    blue = shim entered, green = firmware copied, white = jumping to SEC,
+//    cyan/magenta = SEC running (BbkA2PlatformSecLib).
+//
+#define BBK_STAGE_COLORS
+#define BBK_FB_BASE 0x9E000000
+
+//
 //  ARM64 Image header fields.  A loader that reads text_offset/image_size
 //  (cboot may) sees a stock-looking header, while the copy parameters below
 //  stay FD_BASE/FD_SIZE.  Override with -DIMAGE_TEXT_OFFSET=... for a loader
@@ -218,7 +228,7 @@ _Start:
   mov   x19, x0
 
 #ifdef BBK_STAGE_COLORS
-  FBPAINT 0x00001f                // blue: the shim was entered
+  FBPAINT 0x0000ff                // blue: the shim was entered
 #endif
 
 #ifdef BBK_ARM_WATCHDOG
