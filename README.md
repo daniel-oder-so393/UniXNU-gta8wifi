@@ -37,6 +37,13 @@ Project Silicium. License: see [LICENSE](LICENSE).
 
 Boot logs go to the panel, UART1 and ramoops. There is no USB log yet; it comes with the kernel.
 
+Samsung's bootloader expects its own device tree table and ramdisk, so for a test on the tablet put the built
+kernel field into your own stock recovery image (never publish the result):
+
+```
+python tools/make-recovery-test.py stock/recovery.img dist/boot.img recovery-test.img
+```
+
 ```
 python scripts/tests/test-memory-map.py
 cargo run --manifest-path tools/x200/Cargo.toml -- boot-log --uefi

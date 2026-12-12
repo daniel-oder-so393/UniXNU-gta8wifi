@@ -208,7 +208,7 @@ evidence = [{ kind = "hardware", reference = "build/diag/m129-fast-clock/hardwar
 id = "ui"
 status = "blocked"
 components = ["Display", "Metal", "SpringBoard"]
-paths = ["patches/xnu/bbk-a2-splashboard-prewarm.patch", "scripts/prepare-preboot-tree.py", "drivers/A2GopDisplay/A2GopLifecycle.cpp"]
+paths = ["scripts/prepare-preboot-tree.py", "drivers/A2GopDisplay/A2GopLifecycle.cpp"]
 inputs = ["iPadOS 17.7.11 21H461 userland, system cryptex mounted as disk3s1, dyld shared cache at /private/preboot/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64."]
 configuration = ["skip-setup preferences (SetupDone, BKNoWatchdogs, no auto-dim), /private/var/mobile owned by 501, SpringBoard cache directories pre-created, sheng-vsync=60, stock stdio on the cached UI jobs."]
 procedure = ["Boot the M280-class payload, confirm backboardd attaches to the Mali client and six CPU-presenter frames, then trace SpringBoard with the bounded open/stat tracer."]
