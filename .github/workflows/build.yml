@@ -144,6 +144,10 @@ jobs:
           assert shim[56:60] == b'ARM\x64', 'ARM64 image magic missing'
           base, size = struct.unpack_from('<QQ', shim, 8)
           assert base == 0x80800000, hex(base)
+          # code0 is `adr x1, _Payload`: it must point right behind the shim.
+          adr = struct.unpack_from('<I', shim)[0]
+          target = ((adr >> 5 & 0x7ffff) << 2) | (adr >> 29 & 3)
+          assert target == len(shim), f'_Payload unresolved: {target:#x} != {len(shim):#x}'
           assert size == len(shim) + 0x400000, (hex(size), hex(len(shim) + 0x400000))
           assert len(fd) == 0x400000, hex(len(fd))
           print('shim header + FD size contract OK')

@@ -186,7 +186,8 @@
 //  cboot inspect; the branch in code0 skips it.
 //
 .balign 16
-.global _Head
+// Not .global: nothing links this object, and an adr to a global symbol would
+// stay an unresolved relocation (the shim then copied itself, not the firmware).
 _Head:
   adr   x1, _Payload             // code0: x1 = appended firmware volume
   b     _Start                   // code1 (upper half of the same 8 bytes)
@@ -226,6 +227,17 @@ _Start:
   // x0 is the FDT handed over by cboot.  The copy loop below uses x1..x12, so
   // park it in a callee-saved register until the final jump.
   mov   x19, x0
+
+  // Until SEC installs its own vectors, stop on a red screen instead of running
+  // into whatever the bootloader left in VBAR.
+  adr   x0, _Vectors
+  msr   vbar_el1, x0
+  mrs   x1, currentel
+  cmp   x1, #0x8
+  b.ne  1f
+  msr   vbar_el2, x0
+1:
+  isb
 
 #ifdef BBK_STAGE_COLORS
   FBPAINT 0x0000ff                // blue: the shim was entered
@@ -363,9 +375,20 @@ _EnterSec:
   ldr   x5, _FdBase
   br    x5
 
+_Crash:
+#ifdef BBK_STAGE_COLORS
+  FBPAINT 0xff0000                // red: exception before SEC was ready
+#endif
 _Dead:
   wfe
   b     _Dead
+
+.balign 0x800
+_Vectors:
+.rept 16
+  .balign 0x80
+  b     _Crash
+.endr
 
 .ltorg
 
@@ -377,5 +400,4 @@ _Dead:
 //  the firmware volume right behind this label and compile_shim() rejects a
 //  literal pool or padding that separates them.
 //
-.global _Payload
 _Payload:
