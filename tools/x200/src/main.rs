@@ -10,7 +10,7 @@ use std::process::{exit, Command};
 const USAGE: &str = "x200 <command> [args]
 
   boot-log [--uefi]    --uefi: the last UEFI boot from ramoops over adb (Android
-                       side, needs a readable pstore or last_kmsg)
+                       side, usually needs root)
                        else: op10tool bootlog (kernel with the bootlog patch)
   panic <LOG>...       oneios-tool sym kernel: name the frames of a panic
   log --follow         print the kernel console from UDP 5140 (USB Ethernet)
@@ -26,12 +26,17 @@ const LAST_BOOT: &str = "for f in /sys/fs/pstore/console-ramoops-0 /sys/fs/pstor
 /sys/fs/pstore/dmesg-ramoops-0 /proc/last_kmsg; do \
 if [ -r $f ]; then echo \"== $f\"; cat $f; ok=1; fi; done; [ -n \"$ok\" ]";
 
+/// pstore is root-only on Android; fall back to the plain shell without su.
+fn as_root(script: &str) -> String {
+    format!("if su -c id >/dev/null 2>&1; then su -c '{script}'; else {script}; fi")
+}
+
 /// The wrapped command line, or None when it is not a plain pass-through.
 fn plan(args: &[String]) -> Option<(&'static str, Vec<String>)> {
     let rest = args.get(1..).unwrap_or(&[]);
     let with = |head: &[&str]| head.iter().map(|s| s.to_string()).chain(rest.iter().cloned()).collect();
     Some(match args.first()?.as_str() {
-        "boot-log" if rest == ["--uefi"] => ("adb", vec!["shell".into(), LAST_BOOT.into()]),
+        "boot-log" if rest == ["--uefi"] => ("adb", vec!["shell".into(), as_root(LAST_BOOT)]),
         "boot-log" => ("op10tool", with(&["bootlog"])),
         "panic" if !rest.is_empty() => ("oneios-tool", with(&["sym", "kernel"])),
         "ctl" => ("op10tool", with(&["ctl"])),

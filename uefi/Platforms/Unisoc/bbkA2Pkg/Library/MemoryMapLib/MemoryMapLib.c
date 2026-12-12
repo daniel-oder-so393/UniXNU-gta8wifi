@@ -102,9 +102,13 @@ gMemoryDescriptor[] = {
 
   // Gaps that the vendor map leaves between reservations; no vendor DT node
   // covers them, and each starts exactly where a reservation ends:
-  //   CP Memory ends at 0x8EB00000, IQ Memory starts at 0x90000000;
+  //   CP Memory ends at 0x8EB00000, sec_debug starts at 0x8F000000;
+  //   ss_plog ends at 0x8FB00000, IQ Memory starts at 0x90000000;
   //   Display Reserved ends at 0x9E9E4000, Darwin E starts at 0xA0000000.
-  {"Free gap CP-IQ",     0x8EB00000, 0x01500000, AddMem,  SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK_XN},
+  {"Free gap CP-debug",  0x8EB00000, 0x00500000, AddMem,  SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK_XN},
+  // dtbo #4: sec_debug_region and ss_plog.
+  {"Samsung debug",      0x8F000000, 0x00B00000, AddMem,  MEM_RES, UNCACHEABLE,   Reserv, UNCACHED_UNBUFFERED_XN},
+  {"Free gap debug-IQ",  0x8FB00000, 0x00500000, AddMem,  SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK_XN},
   {"Free gap Display",   0x9E9E4000, 0x0161C000, AddMem,  SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK_XN},
 
   {"Display Reserved",   0x9E000000, 0x009E4000, AddMem,  MEM_RES, SYS_MEM_CAP,   Reserv, WRITE_THROUGH_XN},
