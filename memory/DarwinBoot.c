@@ -685,6 +685,12 @@ Boot (
     Args->MemorySizeActual = PhysicalMemory.physical_end - PhysicalMemory.physical_start;
   }
   Args->TopOfKernelData = Address + Used;
+  // Verbose boot: v_display = 0 makes XNU open the console in text mode
+  // (pexpert/arm PE_create_console); with 1 it stays in graphics mode and
+  // prints nothing on a board without a serial port.
+  if ((AsciiStrnCmp (CommandLine, "-v ", 3) == 0) || (AsciiStrStr (CommandLine, " -v ") != NULL)) {
+    Video[1] = 0;
+  }
   CopyMem (Args->Video, Video, sizeof (Video));
   Args->DeviceTree = Kernel.Base + TreeAddress - Address;
   Args->DeviceTreeLength = (UINT32)TreeSize;
