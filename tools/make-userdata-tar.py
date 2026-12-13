@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Pack the system image (userdata-root.img, from the private 'data volume' build) for Odin.
 
-    make-userdata-tar.py OUT.tar.md5 SHA256SUMS PART [PART ...]
+    make-userdata-tar.py [--single] OUT.tar.md5 SHA256SUMS PART [PART ...]
+
+--single writes one file whatever its size (GNU tar size field past 8 GiB, for Odin 3.14.4).
 
 PARTs are the gzip pieces from the release, in order. Odin's tar holds a file below 8 GiB and this
 bootloader (LK) has no LZ4, so the image is cut into OUT-A.tar.md5, OUT-B.tar.md5 (...), flashed to
@@ -88,7 +90,9 @@ class Sparse:
         self.out.write(bytes((-member) % 512 + 1024))   # tar padding and end-of-archive blocks
         info = tarfile.TarInfo('userdata.img')
         info.size, info.mode = member, 0o644
-        header = info.tobuf(format=tarfile.USTAR_FORMAT)  # raises past the ustar limit (8 GiB)
+        # GNU base-256 size for a member of 8 GiB or more (--single); plain ustar otherwise.
+        header = info.tobuf(format=tarfile.GNU_FORMAT if member >= 8 << 30 else tarfile.USTAR_FORMAT)
+        assert len(header) == 512
         self.out.seek(0)
         self.out.write(header)
         self.out.write(struct.pack('<IHHHHIIII', 0xED26FF3A, 1, 0, 28, 12, BLOCK, total, self.chunks, 0))
@@ -169,12 +173,17 @@ def check(paths, expected_sha256):
 
 
 def main():
-    if len(sys.argv) < 4:
+    global RAW_BUDGET
+    single = sys.argv[1:2] == ['--single']
+    args = sys.argv[2:] if single else sys.argv[1:]
+    if len(args) < 3:
         raise SystemExit(__doc__)
-    out, sums, parts = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3:]
+    out, sums, parts = Path(args[0]), Path(args[1]), args[2:]
+    if single:
+        RAW_BUDGET = 1 << 62
     expected = sums.read_text().split()[0]
     stem = out.name[:-len('.tar.md5')]
-    outs = [out.with_name(f'{stem}{suffix}.tar.md5') for suffix in ('-A', '-B', '-C')]
+    outs = [out] if single else [out.with_name(f'{stem}{suffix}.tar.md5') for suffix in ('-A', '-B', '-C')]
     blocks, used = write(outs, sorted(parts))
     outs = outs[:used]
     for path, digest in zip(outs, check(outs, expected)):
