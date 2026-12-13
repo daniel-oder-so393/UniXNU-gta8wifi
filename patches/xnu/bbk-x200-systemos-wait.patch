@@ -1,0 +1,19 @@
+--- a/bsd/kern/kern_exec.c
++++ b/bsd/kern/kern_exec.c
+@@ -8437,5 +8437,15 @@
+ 	int cache_error = native_owner_cache_prepare(p, (user_addr_t)scratch_addr, &init_envp);
++	/* x200: the SystemOS volume can still be on its way through IOKit and APFS when init starts.
++	 * Stage 1 means the volume was not found and nothing was mounted, so looking again is safe. */
++	for (int wait = 0; cache_error && native_owner_cache_stage == 1 && wait < 30; wait++) {
++		delay(1000000);
++		cache_error = native_owner_cache_prepare(p, (user_addr_t)scratch_addr, &init_envp);
++	}
+ 	printf("bbk init: cache_prepare err=%d envp=0x%llx\n", cache_error,
+ 	    (unsigned long long)init_envp);
+-	if (cache_error) panic("offline owner SystemOS mount failed: %d", cache_error);
++	if (cache_error) {
++		extern const char *native_sdhci_panic_summary(void);
++		panic("offline owner SystemOS mount failed: %d stage=%d mount=%d\n%s", cache_error,
++		    native_owner_cache_stage, native_owner_cache_mount_status, native_sdhci_panic_summary());
++	}
+ 	native_owner_cache_premap_pending = 1;
