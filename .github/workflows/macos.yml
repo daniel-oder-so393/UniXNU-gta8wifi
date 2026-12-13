@@ -684,7 +684,19 @@ jobs:
           # macOS ships bash 3.2, where expanding an empty array under `set -u`
           # fails; keep the optional argument in a plain string instead.
           if [ "${{ inputs.bringup }}" = "true" ]; then
-            ./unixnu build payload 2>&1 | tee "$GITHUB_WORKSPACE/payload.log"
+            # AMFI kills launchd without a trust cache (test 15 on the SM-X200: exec reason 8,
+            # security policy). The bring-up has no Data seed, so the bundle carries only this
+            # IPSW's StaticTrustCache and Cryptex1,SystemTrustCache, without the owner modules.
+            BBK_ALLOW_TRUST_DIGEST=1 python3 - "$PWD" "$GITHUB_WORKSPACE/device" <<'PY'
+          import importlib.util, sys
+          from pathlib import Path
+          tree, device = Path(sys.argv[1]), Path(sys.argv[2])
+          spec = importlib.util.spec_from_file_location("seed", device / "scripts/prepare-data-seed.py")
+          seed = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(seed)
+          seed.build_trust_bundle(tree, device, tree / "build/bringup-trust/trustcache.bundle")
+          PY
+            ./unixnu build payload --owner-trust-cache build/bringup-trust/trustcache.bundle 2>&1 | tee "$GITHUB_WORKSPACE/payload.log"
             exit 0
           fi
           if [ "${{ inputs.data_seed }}" != "true" ]; then
