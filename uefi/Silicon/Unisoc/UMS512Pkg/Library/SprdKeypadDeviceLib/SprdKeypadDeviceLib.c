@@ -54,7 +54,7 @@ typedef struct {
 
 STATIC SPRD_KEY  mKeys[3];
 STATIC BOOLEAN   mReady;
-STATIC BOOLEAN   mBroken;
+STATIC UINT32    mLastState = MAX_UINT32;
 
 STATIC
 EFI_STATUS
@@ -130,7 +130,6 @@ SetupKeys (
     Status = AdiRead (PMIC_EIC_DATA, &Data);
   }
 
-  mBroken = EFI_ERROR (Status);
   DEBUG ((
     DEBUG_INFO,
     "SprdKeys: pmic eic %r mask 0x%x data 0x%x, gpio125 %u\n",
@@ -175,16 +174,39 @@ KeypadDeviceGetKeys (
   UINT64                  Delta
   )
 {
-  UINT16   Eic = 0;
-  BOOLEAN  Now[3];
-  UINTN    Index;
+  UINT16      Eic = 0;
+  BOOLEAN     Now[3];
+  UINTN       Index;
+  EFI_STATUS  Status;
+  UINT32      Gpio;
+  UINT32      State;
 
   if (!mReady) {
     KeypadDeviceReset (This);
   }
 
-  Now[0] = (MmioRead32 (GPIO_BANK (VOLUP_GPIO) + GPIO_DATA) & GPIO_BIT (VOLUP_GPIO)) == 0;
-  if (mBroken || EFI_ERROR (AdiRead (PMIC_EIC_DATA, &Eic))) {
+  Gpio   = MmioRead32 (GPIO_BANK (VOLUP_GPIO) + GPIO_DATA);
+  Now[0] = (Gpio & GPIO_BIT (VOLUP_GPIO)) == 0;
+  Status = AdiRead (PMIC_EIC_DATA, &Eic);
+
+  // Bring-up readout: one panel line whenever the raw inputs change, and once
+  // on the first poll (which runs after the menu has drawn).
+  State = (Gpio & GPIO_BIT (VOLUP_GPIO)) | ((UINT32)Eic << 16) | (EFI_ERROR (Status) ? BIT0 : 0);
+  if (State != mLastState) {
+    DEBUG ((
+      DEBUG_INFO,
+      "SprdKeys: gpio125=%u eic=0x%04x adi=%r -> up=%u down=%u power=%u\n",
+      (Gpio & GPIO_BIT (VOLUP_GPIO)) != 0,
+      Eic,
+      Status,
+      Now[0],
+      !EFI_ERROR (Status) && ((Eic & EIC_VOLDOWN) != 0),
+      !EFI_ERROR (Status) && ((Eic & EIC_POWER) == 0)
+      ));
+    mLastState = State;
+  }
+
+  if (EFI_ERROR (Status)) {
     Now[1] = FALSE;
     Now[2] = FALSE;
   } else {
