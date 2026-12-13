@@ -107,6 +107,11 @@ jobs:
           git -C UniXNU remote add origin https://github.com/UniXNU/UniXNU.git
           git -C UniXNU fetch -q --depth 1 origin d8210e089792946841ca23a8ff39f3b3641b002f
           git -C UniXNU checkout -q --detach FETCH_HEAD
+          # Packed (UNXNFAT1) payload support: the 96 MiB payload with the Data seed only fits
+          # the 64 MiB recovery compressed (SM-X200 test 18 showed no payload with the old driver).
+          git -C UniXNU fetch -q --depth 1 origin 46e733132a52b16fb92f12802cfbe244814e6f2b
+          git -C UniXNU checkout -q 46e733132a52b16fb92f12802cfbe244814e6f2b -- package/UniXNUPkg/Driver/UniXNURamDiskDxe
+          grep -q UNXNFAT1 UniXNU/package/UniXNUPkg/Driver/UniXNURamDiskDxe/UniXNURamDiskDxe.c
           git -C UniXNU submodule update -q --init --depth 1 drivers/DarwinBoot || git -C UniXNU submodule update -q --init drivers/DarwinBoot
           git -C UniXNU submodule update -q --init --recursive --depth 1 || true
           git -C UniXNU/drivers/DarwinBoot apply --unidiff-zero "$GITHUB_WORKSPACE/patches/unixnu/darwinboot-16k-window-alignment.patch"
