@@ -56,8 +56,10 @@
 
 // The driver's last log lines, for the root-mount panic (patches/xnu/bbk-a2-root-panic-storage.patch):
 // the verbose console is too small to read on this tablet's panel.
-static char nsbTail[1536];
+static char nsbTail[1100];
 static uint32_t nsbTailLength;
+static char nsbFirst[700];        // from the first failure on, until full
+static uint32_t nsbFirstLength;
 
 static void nsbLog(const char *format, ...) __printflike(1, 2);
 static void nsbLog(const char *format, ...)
@@ -74,6 +76,11 @@ static void nsbLog(const char *format, ...)
     }
     const char *text = strncmp(line, "NativeSdhciBlock: ", 18) == 0 ? line + 18 : line;
     size_t length = strlen(text);
+    if ((nsbFirstLength || strnstr(text, "failed", sizeof(line))) && nsbFirstLength + length < sizeof(nsbFirst)) {
+        memcpy(nsbFirst + nsbFirstLength, text, length);
+        nsbFirstLength += length;
+        nsbFirst[nsbFirstLength] = 0;
+    }
     if (nsbTailLength + length >= sizeof(nsbTail)) {
         size_t drop = nsbTailLength + length - (sizeof(nsbTail) - 1);
         drop = drop > nsbTailLength ? nsbTailLength : drop;
@@ -193,6 +200,7 @@ constexpr uint32_t kPresentState      = 0x24;
 constexpr uint32_t kHostControl1      = 0x28;
 constexpr uint32_t kClockControl      = 0x2C;
 constexpr uint32_t kTimeoutControl    = 0x2E;
+constexpr uint32_t kSoftwareReset     = 0x2F;   // 8-bit: bit 1 CMD line, bit 2 DAT line
 constexpr uint32_t kNormalIntStatus   = 0x30;
 constexpr uint32_t kErrorIntStatus    = 0x32;
 constexpr uint32_t kNormalIntEnable   = 0x34;   // 32-bit write covers 0x34/0x36
@@ -389,6 +397,7 @@ private:
     bool waitCommandIdle(uint32_t milliseconds);
     bool dataCommand(uint32_t commandIndex, uint64_t argument, uint32_t blocks = 1);
     bool setBlockCountLocked(uint32_t blocks);
+    void recoverLocked();
     bool switchBusWidthLocked(uint32_t width);
     bool readAheadBlocks(uint64_t lba, uint32_t blocks, void *out);
     bool dataCommandLocked(uint32_t commandIndex, uint64_t argument, uint32_t blocks);
@@ -546,8 +555,20 @@ bool NativeSdhciBlock::dataCommand(uint32_t commandIndex, uint64_t argument, uin
               (unsigned long long)holder, windowName, argument);
     }
     // CMD23 and CMD18 form one transaction on the shared physical controller.
-    const bool counted = blocks == 1 || setBlockCountLocked(blocks);
-    const bool ok = counted && dataCommandLocked(commandIndex, argument, blocks);
+    // A failed transfer leaves the controller (and maybe the card) mid-transfer, so every later
+    // command failed on the SM-X200: recover and retry, and recover after a final failure too.
+    bool ok = false;
+    for (uint32_t attempt = 0; attempt < 3 && !ok; ++attempt) {
+        if (attempt) {
+            recoverLocked();
+            IOLog("NativeSdhciBlock: retry %u cmd%u lba=0x%llx blocks=%u\n", attempt, commandIndex, argument, blocks);
+        }
+        const bool counted = blocks == 1 || setBlockCountLocked(blocks);
+        ok = counted && dataCommandLocked(commandIndex, argument, blocks);
+    }
+    if (!ok) {
+        recoverLocked();
+    }
     if (lock) {
         IOLockUnlock(lock);
     }
@@ -584,6 +605,38 @@ bool NativeSdhciBlock::switchBusWidthLocked(uint32_t width)
     }
     IOLog("NativeSdhciBlock: bus width set to %u-bit\n", width);
     return true;
+}
+
+void NativeSdhciBlock::recoverLocked()
+{
+    // SDHCI error recovery: reset the CMD and DAT lines, end any read the card is still sending
+    // (STOP_TRANSMISSION, CMD12, R1b; refused harmlessly in the transfer state), reset again.
+    for (uint32_t pass = 0; pass < 2; ++pass) {
+        write8(kSoftwareReset, 0x06);
+        for (uint32_t spin = 0; spin < 10000 && (read8(kSoftwareReset) & 0x06); ++spin) {
+            IODelay(10);
+        }
+        write32(kNormalIntStatus, 0xFFFFFFFFU);
+        if (pass) {
+            break;
+        }
+        write32(kNormalIntSignal, 0);
+        write32(kNormalIntEnable, 0xFFFFFFFFU);
+        write32(kArgument, 0);
+        write32(kTransferMode, (12U << 24) | 0x001B0000U);
+        uint32_t status = 0;
+        for (uint32_t spin = 0; spin < 100000; ++spin) {
+            status = read32(kNormalIntStatus);
+            if (status & (kIntError | kIntTransferComplete)) {   // R1b: transfer complete ends the busy phase
+                break;
+            }
+            IODelay(10);
+        }
+        IOLog("NativeSdhciBlock: recover cmd12 status=0x%08x resp=0x%08x ps=0x%08x\n",
+              status, read32(kResponse), read32(kPresentState));
+        write32(kNormalIntStatus, 0xFFFFFFFFU);
+        write32(kNormalIntEnable, 0);
+    }
 }
 
 bool NativeSdhciBlock::setBlockCountLocked(uint32_t blocks)
@@ -1510,13 +1563,13 @@ extern "C" const char *native_sdhci_panic_summary(void);
 // Called by the root-mount panic (patches/xnu/bbk-a2-root-panic-storage.patch).
 const char *native_sdhci_panic_summary(void)
 {
-    static char summary[2048];
+    static char summary[2600];
     snprintf(summary, sizeof(summary),
-             "sdhci ready=%u extcsd=%u sectors=0x%x gpt-userdata=%u 0x%llx..0x%llx layout=%u window=0x%llx+0x%llx reads=%u failed=%u\n%s",
+             "sdhci ready=%u extcsd=%u sectors=0x%x gpt-userdata=%u 0x%llx..0x%llx layout=%u window=0x%llx+0x%llx reads=%u failed=%u\nfirst: %slast: %s",
              native_sdhci_ready, native_sdhci_ext_csd_ok, native_sdhci_ext_csd_sectors, native_sdhci_gpt_userdata,
              (unsigned long long)native_sdhci_userdata_first, (unsigned long long)native_sdhci_userdata_last,
              native_sdhci_root_layout, (unsigned long long)native_sdhci_window_base_lba,
              (unsigned long long)native_sdhci_window_blocks, native_sdhci_read_requests, native_sdhci_read_failures,
-             nsbTailLength ? nsbTail : "(no driver log)");
+             nsbFirstLength ? nsbFirst : "(no failure)\n", nsbTailLength ? nsbTail : "(no driver log)");
     return summary;
 }
