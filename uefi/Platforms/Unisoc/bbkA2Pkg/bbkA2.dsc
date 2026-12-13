@@ -159,6 +159,9 @@
   #
   UniXNULib|UniXNUPkg/Library/UniXNULib/UniXNULib.inf
 
+  # Side keys (volume up/down, power) for SiliciumPkg KeypadDxe.
+  KeypadDeviceLib|UMS512Pkg/Library/SprdKeypadDeviceLib/SprdKeypadDeviceLib.inf
+
   #
   # UEFI Shell libraries.  These three are the only ShellPkg libraries the
   # include chain does not already name; the rest is inherited from
@@ -181,6 +184,12 @@
   #
   UMS512Pkg/Drivers/SprdSdhciMmcHostDxe/SprdSdhciMmcHostDxe.inf
   EmbeddedPkg/Universal/MmcDxe/MmcDxe.inf
+
+  #
+  # Side keys as console input: Up/Down = volume, Enter = power.
+  #
+  SiliciumPkg/Drivers/KeypadDeviceDxe/KeypadDeviceDxe.inf
+  SiliciumPkg/Drivers/KeypadDxe/KeypadDxe.inf
 
   #
   # FV as a read-only file system, so the Shell can auto-run startup.nsh.
