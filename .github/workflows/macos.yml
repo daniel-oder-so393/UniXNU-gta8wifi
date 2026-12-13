@@ -446,8 +446,12 @@ jobs:
           if [ "${{ inputs.bringup }}" = "true" ]; then
             # First kernel test stops at the root mount: no owner Data volume yet,
             # and the payload must fit the 64 MiB recovery partition.
-            sed -i '' 's/^CONFIG_XNU_OWNER_DATA_MOUNT=y/# CONFIG_XNU_OWNER_DATA_MOUNT is not set/' "$GITHUB_WORKSPACE/device/configs/bbk-a2_defconfig"
-            sed -i '' 's/^size_mib = 96$/size_mib = 56/' "$GITHUB_WORKSPACE/device/board.toml"
+            # With data_seed the Data volume is mounted from the payload, which is then
+            # packed (UEFI chunks) to fit; without it the root mount is the last step.
+            if [ "${{ inputs.data_seed }}" != "true" ]; then
+              sed -i '' 's/^CONFIG_XNU_OWNER_DATA_MOUNT=y/# CONFIG_XNU_OWNER_DATA_MOUNT is not set/' "$GITHUB_WORKSPACE/device/configs/bbk-a2_defconfig"
+              sed -i '' 's/^size_mib = 96$/size_mib = 56/' "$GITHUB_WORKSPACE/device/board.toml"
+            fi
             # Kernel log on the panel (verbose console): no UART on this tablet.
             # Panic message redrawn 3x large on a cleared screen (core xnu-panic-screen.c):
             # the cracked panel cannot show the console's small text.
@@ -683,6 +687,33 @@ jobs:
           set -euxo pipefail
           # macOS ships bash 3.2, where expanding an empty array under `set -u`
           # fails; keep the optional argument in a plain string instead.
+          if [ "${{ inputs.bringup }}" = "true" ] && [ "${{ inputs.data_seed }}" = "true" ]; then
+            # Test 17: launchd hung copying the first-boot /private/var into RAM. Use the
+            # prepared Data seed, then pack the payload so it fits the 64 MiB recovery.
+            ./unixnu build payload --data-ramdisk build/owner-data-fixture/owner-data-32.cdr \
+              --trust-cache build/owner-data-fixture/trustcache.bundle 2>&1 | tee "$GITHUB_WORKSPACE/payload.log"
+            MU="$RUNNER_TEMP/mu_basecore"
+            git clone -q --filter=blob:none --no-checkout https://github.com/microsoft/mu_basecore "$MU"
+            git -C "$MU" sparse-checkout set BaseTools
+            git -C "$MU" checkout -q 26bfddb2194b2058f7ac6163b00a2d94a9b7eac6
+            make -C "$MU/BaseTools/Source/C/Common" >/dev/null
+            make -C "$MU/BaseTools/Source/C/TianoCompress" >/dev/null
+            P=$(find out -name payload.img | head -n1)
+            python3 - "$P" "$MU" <<'PY'
+          import filecmp, sys
+          from pathlib import Path
+          sys.path.insert(0, "scripts")
+          from unixnu import ramdisk
+          src, mu = Path(sys.argv[1]), sys.argv[2]
+          packed, back = src.with_name("payload.packed"), src.with_name("payload.unpacked")
+          ramdisk.encode(src, packed, mu)
+          ramdisk.decode(packed, back, mu)
+          assert filecmp.cmp(src, back, shallow=False), "packed payload does not round-trip"
+          back.unlink()
+          print(f"packed payload: {src.stat().st_size} -> {packed.stat().st_size} bytes")
+          PY
+            exit 0
+          fi
           if [ "${{ inputs.bringup }}" = "true" ]; then
             # AMFI kills launchd without a trust cache (test 15 on the SM-X200: exec reason 8,
             # security policy). The bring-up has no Data seed, so the bundle carries only this
@@ -805,6 +836,7 @@ jobs:
           name: payload
           path: |
             UniXNU/out/*/*/*/payload/payload.img
+            UniXNU/out/*/*/*/payload/payload.packed
             UniXNU/out/*/*/*/payload/payload.json
             UniXNU/out/*/*/*/payload/sys_generic.c
             UniXNU/out/*/*/*/payload/kernel.macho.adt
