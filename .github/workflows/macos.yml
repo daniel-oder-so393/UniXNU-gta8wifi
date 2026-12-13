@@ -462,6 +462,9 @@ jobs:
             # serial=3 routes the console to a UART this tablet does not have.
             sed -i '' 's/^kernel_args = \["debug=0x144", "serial=3",/kernel_args = ["-v", "debug=0x144",/' "$GITHUB_WORKSPACE/device/board.toml"
             grep -c '"-v", "debug=0x144", "amfi' "$GITHUB_WORKSPACE/device/board.toml"
+            # The base board's platform driver breaks eMMC reads on this tablet (test 12).
+            sed -i '' 's/^kernel_args = \["-v", /kernel_args = ["-v", "x200-no-platform=1", /' "$GITHUB_WORKSPACE/device/board.toml"
+            grep -c '"x200-no-platform=1"' "$GITHUB_WORKSPACE/device/board.toml"
             grep -n 'OWNER_DATA_MOUNT' "$GITHUB_WORKSPACE/device/configs/bbk-a2_defconfig"
             grep -n '^size_mib' "$GITHUB_WORKSPACE/device/board.toml"
           fi

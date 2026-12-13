@@ -873,6 +873,9 @@ void NativeSprdPlatform::poll() {
     ticks++;if(timer)timer->setTimeoutMS(10);
 }
 bool NativeSprdPlatform::start(IOService *p) {
+    // x200 bring-up: this driver powers the base board's Wi-Fi chip and changes shared clocks, GPIOs and PMIC
+    // settings; on the SM-X200 eMMC reads fail with data CRC errors once the platform is up.
+    uint32_t skip=0;if(PE_parse_boot_argn("x200-no-platform",&skip,sizeof(skip))&&skip){IOLog("bbk platform: skipped (x200-no-platform)\n");return false;}
     if(!IOService::start(p))return false;
     loop=IOWorkLoop::workLoop();if(!loop){stop(p);return false;}
     for(unsigned i=0;i<7;i++){maps[i]=p->mapDeviceMemoryWithIndex(i);if(!maps[i]){IOLog("bbk platform: MMIO map failed index=%u\n",i);stop(p);return false;}mmio[i].base=(volatile uint8_t *)maps[i]->getVirtualAddress();}
