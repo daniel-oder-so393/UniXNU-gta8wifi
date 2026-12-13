@@ -104,6 +104,12 @@ gMemoryDescriptor[] = {
   // the vendor DTB.
   {"High DRAM tail",     0xFFFC0000, 0x00040000, AddMem,  SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK_XN},
 
+  // RAM above 4 GiB: 3 GiB in total from 0x80000000 (lk: "mem total size is
+  // 0xbffff000"), so it ends at 0x13FFFF000.  DarwinBoot's window is the whole
+  // 3 GiB (ADT darwinboot-memory-size) and must find it in this map.
+  {"debug-mem",          0x100000000, 0x00001000, AddMem, MEM_RES, UNCACHEABLE,   Reserv, UNCACHED_UNBUFFERED_XN},
+  {"High DRAM 1",        0x100001000, 0x3FFFE000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK_XN},
+
   // Gaps that the vendor map leaves between reservations; no vendor DT node
   // covers them, and each starts exactly where a reservation ends:
   //   CP Memory ends at 0x8EB00000, sec_debug starts at 0x8F000000;
