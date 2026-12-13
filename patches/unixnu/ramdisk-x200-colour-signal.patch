@@ -1,0 +1,57 @@
+diff --git a/package/UniXNUPkg/Driver/UniXNURamDiskDxe/UniXNURamDiskDxe.c b/package/UniXNUPkg/Driver/UniXNURamDiskDxe/UniXNURamDiskDxe.c
+index 9541009..e75821b 100644
+--- a/package/UniXNUPkg/Driver/UniXNURamDiskDxe/UniXNURamDiskDxe.c
++++ b/package/UniXNUPkg/Driver/UniXNURamDiskDxe/UniXNURamDiskDxe.c
+@@ -64,6 +64,25 @@ STATIC UINT32                   mScratchBytes;
+ STATIC UINT32                   mCachedChunk = MAX_UINT32;
+ 
+ #define PACKED_HEADER_SIZE  24
++
++//
++// SM-X200 bring-up: the cracked panel cannot show DEBUG text, so each packed
++// payload step paints the framebuffer one colour for 5 s.
++//
++STATIC
++VOID
++X200Signal (
++  IN UINT32  Colour
++  )
++{
++  UINT32  *Frame = (UINT32 *)(UINTN)0x9E000000;
++  UINTN   Index;
++
++  for (Index = 0; Index < 1200 * 1920; Index++) {
++    Frame[Index] = Colour;
++  }
++  gBS->Stall (5000000);
++}
+ #define PACKED_CHUNK_SIZE   (1024 * 1024)
+ 
+ STATIC
+@@ -258,11 +277,13 @@ PublishInitrd (
+         (mChunkCount != (mLogicalBytes + PACKED_CHUNK_SIZE - 1) / PACKED_CHUNK_SIZE) ||
+         ((UINT64)PACKED_HEADER_SIZE + (UINT64)mChunkCount * 8 > mSourceBytes)) {
+       DEBUG ((DEBUG_ERROR, "UNIXNURAMDISK: invalid packed geometry\n"));
++      X200Signal (0x00FFFFFF);
+       return;
+     }
+     Status = gBS->LocateProtocol (&gEfiDecompressProtocolGuid, NULL, (VOID **)&mDecompress);
+     if (EFI_ERROR (Status)) {
+       DEBUG ((DEBUG_ERROR, "UNIXNURAMDISK: decompressor %r\n", Status));
++      X200Signal (0x00FF00FF);
+       return;
+     }
+     mChunkCache = AllocatePool (PACKED_CHUNK_SIZE);
+@@ -272,10 +293,12 @@ PublishInitrd (
+     Status = ReadPackedChunk (0);
+     if (EFI_ERROR (Status)) {
+       DEBUG ((DEBUG_ERROR, "UNIXNURAMDISK: first packed chunk %r\n", Status));
++      X200Signal (0x0000FF00);
+       return;
+     }
+     DEBUG ((DEBUG_ERROR, "UNIXNURAMDISK: packed %lu decoded %lu chunks %u\n",
+             (UINT64)mSourceBytes, mLogicalBytes, mChunkCount));
++    X200Signal (0x00606060);
+   }
+ 
+   //

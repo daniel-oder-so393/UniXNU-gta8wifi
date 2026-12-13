@@ -112,6 +112,7 @@ jobs:
           git -C UniXNU fetch -q --depth 1 origin 46e733132a52b16fb92f12802cfbe244814e6f2b
           git -C UniXNU checkout -q 46e733132a52b16fb92f12802cfbe244814e6f2b -- package/UniXNUPkg/Driver/UniXNURamDiskDxe
           grep -q UNXNFAT1 UniXNU/package/UniXNUPkg/Driver/UniXNURamDiskDxe/UniXNURamDiskDxe.c
+          git -C UniXNU apply "$GITHUB_WORKSPACE/patches/unixnu/ramdisk-x200-colour-signal.patch"
           git -C UniXNU submodule update -q --init --depth 1 drivers/DarwinBoot || git -C UniXNU submodule update -q --init drivers/DarwinBoot
           git -C UniXNU submodule update -q --init --recursive --depth 1 || true
           git -C UniXNU/drivers/DarwinBoot apply --unidiff-zero "$GITHUB_WORKSPACE/patches/unixnu/darwinboot-16k-window-alignment.patch"
