@@ -691,7 +691,7 @@ jobs:
             # Test 17: launchd hung copying the first-boot /private/var into RAM. Use the
             # prepared Data seed, then pack the payload so it fits the 64 MiB recovery.
             ./unixnu build payload --data-ramdisk build/owner-data-fixture/owner-data-32.cdr \
-              --trust-cache build/owner-data-fixture/trustcache.bundle 2>&1 | tee "$GITHUB_WORKSPACE/payload.log"
+              --owner-trust-cache build/owner-data-fixture/trustcache.bundle 2>&1 | tee "$GITHUB_WORKSPACE/payload.log"
             MU="$RUNNER_TEMP/mu_basecore"
             git clone -q --filter=blob:none --no-checkout https://github.com/microsoft/mu_basecore "$MU"
             git -C "$MU" sparse-checkout set BaseTools
