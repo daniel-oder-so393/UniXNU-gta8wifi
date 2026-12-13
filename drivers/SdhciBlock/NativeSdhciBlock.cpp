@@ -69,7 +69,7 @@ static void nsbLog(const char *format, ...)
     va_end(arguments);
     IOLog("%s", line);
     // The device-tree walk logs one line per node; it would push out the lines that matter.
-    if (strstr(line, "probe node=") || strstr(line, "is not the SDHCR11")) {
+    if (strnstr(line, "probe node=", sizeof(line)) || strnstr(line, "is not the SDHCR11", sizeof(line))) {
         return;
     }
     const char *text = strncmp(line, "NativeSdhciBlock: ", 18) == 0 ? line + 18 : line;
