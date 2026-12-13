@@ -54,6 +54,38 @@
 #include <sys/param.h>
 #include <sys/types.h>
 
+// The driver's last log lines, for the root-mount panic (patches/xnu/bbk-a2-root-panic-storage.patch):
+// the verbose console is too small to read on this tablet's panel.
+static char nsbTail[1536];
+static uint32_t nsbTailLength;
+
+static void nsbLog(const char *format, ...) __printflike(1, 2);
+static void nsbLog(const char *format, ...)
+{
+    char line[192];
+    va_list arguments;
+    va_start(arguments, format);
+    vsnprintf(line, sizeof(line), format, arguments);
+    va_end(arguments);
+    IOLog("%s", line);
+    // The device-tree walk logs one line per node; it would push out the lines that matter.
+    if (strstr(line, "probe node=") || strstr(line, "is not the SDHCR11")) {
+        return;
+    }
+    const char *text = strncmp(line, "NativeSdhciBlock: ", 18) == 0 ? line + 18 : line;
+    size_t length = strlen(text);
+    if (nsbTailLength + length >= sizeof(nsbTail)) {
+        size_t drop = nsbTailLength + length - (sizeof(nsbTail) - 1);
+        drop = drop > nsbTailLength ? nsbTailLength : drop;
+        memmove(nsbTail, nsbTail + drop, nsbTailLength - drop);
+        nsbTailLength -= drop;
+    }
+    memcpy(nsbTail + nsbTailLength, text, length);
+    nsbTailLength += length;
+    nsbTail[nsbTailLength] = 0;
+}
+#define IOLog nsbLog
+
 extern "C" {
 // Observation counters for the CI / UART bring-up checks: the values are read
 // from the linked kernel image (nm) and from the boot log.
@@ -1471,4 +1503,20 @@ extern "C" int native_verified_block_volume_device(const char *uuid, dev_t *devi
     *device = candidate;
     strlcpy(path, candidatePath, size);
     return 1;
+}
+
+const char *native_sdhci_panic_summary(void);
+
+// Called by the root-mount panic (patches/xnu/bbk-a2-root-panic-storage.patch).
+const char *native_sdhci_panic_summary(void)
+{
+    static char summary[2048];
+    snprintf(summary, sizeof(summary),
+             "sdhci ready=%u extcsd=%u sectors=0x%x gpt-userdata=%u 0x%llx..0x%llx layout=%u window=0x%llx+0x%llx reads=%u failed=%u\n%s",
+             native_sdhci_ready, native_sdhci_ext_csd_ok, native_sdhci_ext_csd_sectors, native_sdhci_gpt_userdata,
+             (unsigned long long)native_sdhci_userdata_first, (unsigned long long)native_sdhci_userdata_last,
+             native_sdhci_root_layout, (unsigned long long)native_sdhci_window_base_lba,
+             (unsigned long long)native_sdhci_window_blocks, native_sdhci_read_requests, native_sdhci_read_failures,
+             nsbTailLength ? nsbTail : "(no driver log)");
+    return summary;
 }

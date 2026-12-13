@@ -1,0 +1,15 @@
+--- a/iokit/bsddev/IOKitBSDInit.cpp
++++ b/iokit/bsddev/IOKitBSDInit.cpp
+@@ -919,6 +919,11 @@
+ 			(void)IOSetRecoveryBoot(BSD_BOOTFAIL_MEDIA_MISSING, NULL, true);
+ #elif XNU_TARGET_OS_IOS
+-			panic("Failed to mount root device");
++			{
++				/* bbk: the storage driver's state and last log lines on the panic screen;
++				 * the verbose console is too small to read on this panel. */
++				const char *native_sdhci_panic_summary(void);
++				panic("Failed to mount root device\n%s", native_sdhci_panic_summary());
++			}
+ #endif
+ 		}
+ 	} while (!service);

@@ -196,3 +196,4 @@ bbk-a2-spawn-fail-trace.patch
 bbk-a2-exec-fail-trace.patch
 bbk-a2-owner-data-real-volume.patch
 bbk-a2-ignore-umd-panic.patch
+bbk-a2-root-panic-storage.patch
