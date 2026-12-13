@@ -453,6 +453,11 @@ jobs:
             # the cracked panel cannot show the console's small text.
             sed -i '' 's/^panic_screen = false$/panic_screen = true/' "$GITHUB_WORKSPACE/device/board.toml"
             grep -n '^panic_screen' "$GITHUB_WORKSPACE/device/board.toml"
+            # The panic screen's font comes from Mu-Silicium (the firmware's uefi-sheng snapshot).
+            F=uefi-sheng/Silicon/Silicium/SiliciumPkg/Library/FrameBufferSerialPortLib/Font.h
+            mkdir -p "$(dirname "$F")"
+            curl -fsSL -o "$F" "https://raw.githubusercontent.com/UniXNU/uefi-sheng/0eb4514db0744b8136a3897ab1af93b713c2c27b/Silicon/Silicium/SiliciumPkg/Library/FrameBufferSerialPortLib/Font.h"
+            grep -c gFont "$F"
             # serial=3 routes the console to a UART this tablet does not have.
             sed -i '' 's/^kernel_args = \["debug=0x144", "serial=3",/kernel_args = ["-v", "debug=0x144",/' "$GITHUB_WORKSPACE/device/board.toml"
             grep -c '"-v", "debug=0x144", "amfi' "$GITHUB_WORKSPACE/device/board.toml"
