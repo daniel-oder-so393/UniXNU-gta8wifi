@@ -1505,7 +1505,7 @@ extern "C" int native_verified_block_volume_device(const char *uuid, dev_t *devi
     return 1;
 }
 
-const char *native_sdhci_panic_summary(void);
+extern "C" const char *native_sdhci_panic_summary(void);
 
 // Called by the root-mount panic (patches/xnu/bbk-a2-root-panic-storage.patch).
 const char *native_sdhci_panic_summary(void)
