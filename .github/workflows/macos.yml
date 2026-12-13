@@ -821,6 +821,8 @@ jobs:
     # container, so it panics with FAILED TO FIND DISKNODE.
     if: inputs.steps == 'data volume'
     runs-on: macos-26
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - name: Fetch the IPSW components
@@ -830,7 +832,8 @@ jobs:
           curl -L --retry 3 -o work/ipsw.zip "${{ inputs.ipsw_url }}"
           unzip -o work/ipsw.zip -d work '044-76040-038.dmg' '044-76034-038.dmg' '044-76040-038.dmg.json' '044-76034-038.dmg.json' || \
             unzip -o work/ipsw.zip -d work '044-76040-038*' '044-76034-038*'
-          ls -l work
+          rm work/ipsw.zip
+          df -h .
       - name: Add the Data volume to the OS container
         run: |
           set -euxo pipefail
@@ -849,8 +852,9 @@ jobs:
         run: |
           set -euxo pipefail
           mkdir -p .cache/firmware/target-volumes
-          cp work/os-writable.dmg .cache/firmware/target-volumes/044-76040-038.dmg
-          cp work/044-76034-038.dmg .cache/firmware/target-volumes/
+          mv work/os-writable.dmg .cache/firmware/target-volumes/044-76040-038.dmg
+          mv work/044-76034-038.dmg .cache/firmware/target-volumes/
+          rm -f work/044-76040-038.dmg
           # The builder verifies each dmg against a sibling .json sha256 record.
           # Our OS window was modified on purpose, so record the hashes we ship.
           python3 - <<'PY'
@@ -869,20 +873,22 @@ jobs:
           ls -l .cache/firmware/target-volumes
           python3 scripts/build-userdata-root-image.py --output work/userdata-root.img
           ls -l work/userdata-root.img
-      - name: Split for upload
+      - name: Upload to a release of this private repository
+        # Apple-derived: never on the public repository; a release, because the
+        # image is far larger than the private Actions artifact quota.
+        if: github.event.repository.private
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euxo pipefail
           cd work
-          split -b 1000m userdata-root.img part-
           shasum -a 256 userdata-root.img | tee SHA256SUMS
+          rm -rf ../.cache
+          gzip -1 -c userdata-root.img | split -b 1900m - userdata-root.img.gz.part-
+          rm userdata-root.img
           ls -l
-      - uses: actions/upload-artifact@v4
-        with:
-          name: userdata-image
-          path: |
-            work/part-*
-            work/SHA256SUMS
-            work/volume-uuid.txt
+          TAG=userdata-${{ github.run_id }}
+          gh release create "$TAG" -R "$GITHUB_REPOSITORY" --title "$TAG" --notes "userdata-root.img (gzip, split) from run ${{ github.run_id }}" SHA256SUMS volume-uuid.txt userdata-root.json userdata-root.img.gz.part-*
 
   data_image:
     if: inputs.steps == 'data image'

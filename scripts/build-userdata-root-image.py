@@ -32,8 +32,10 @@ ROOT = Path(__file__).resolve().parents[1]
 VOLUMES = ROOT / '.cache/firmware/target-volumes'
 OUT = ROOT / 'build/userdata-root'
 MIB = 1024 * 1024
-# LUN 0 GPT entry 28 "userdata", read from the tablet (docs/native-ufs.md): LBAs 0x2f3840..0x3d0abfa
-USERDATA_BYTES = (0x3d0abfa - 0x2f3840 + 1) * 4096
+# The userdata partition of this board ([userdata] in board.toml).
+import tomllib
+_USERDATA = tomllib.loads((ROOT / 'board.toml').read_text())['userdata']
+USERDATA_BYTES = (_USERDATA['last_lba'] - _USERDATA['first_lba'] + 1) * _USERDATA['lba_bytes']
 WINDOWS = (('OS', '044-76040-038.dmg'), ('SystemOS', '044-76034-038.dmg'))
 CHUNK = 8 * MIB
 
@@ -136,7 +138,7 @@ def main():
               'image_bytes': image_bytes, 'image_sha256': sha256_file(args.output),
               'manifest_sha256': hashlib.sha256(bytes(header)).hexdigest(),
               'windows': [{'name': n, 'offset': o, 'size': s, 'sha256': d.hex()} for n, o, s, d in entries],
-              'userdata_bytes': USERDATA_BYTES, 'flash_command': f'fastboot flash userdata {args.output.name}'}
+              'userdata_bytes': USERDATA_BYTES, 'flash_command': 'see docs: Odin userdata.img'}
     args.output.with_suffix('.json').write_text(json.dumps(report, indent=2) + '\n')
     print(json.dumps(report, indent=2))
 
