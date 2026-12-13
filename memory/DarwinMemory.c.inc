@@ -6,9 +6,10 @@
 #undef BBK_U32
 STATIC_ASSERT (sizeof (BbkMemoryMap) == 576, "physical memory handoff ABI");
 
-// This board's cboot hands its final, fixed-up FDT at82000000. Do not use
-// the injected payload DTS's static /memory template in its place.
-STATIC CONST VOID *mBbkFirmwareFdt = (CONST VOID *)(UINTN)0x82000000ULL;
+// SM-X200: Samsung lk hands its final, fixed-up FDT at 0x83F00000
+// (uboot_log: "start linux at PC:0x80080000, dt_addr:0x0x83f00000").
+// Do not use the injected payload DTS's static /memory template in its place.
+STATIC CONST VOID *mBbkFirmwareFdt = (CONST VOID *)(UINTN)0x83F00000ULL;
 
 STATIC UINT64 BbkFdtCells (CONST UINT32 *Cells, INT32 Count) {
   UINT64 Value = 0;
@@ -34,7 +35,8 @@ STATIC EFI_STATUS BbkReadPhysicalMemory (BbkMemoryMap *Memory) {
     Reg = FdtGetProp (mBbkFirmwareFdt, Node, "reg", &Length);
     if ((Reg == NULL) || (Length != 16) || (++Found != 1)) { return EFI_UNSUPPORTED; }
     Start = BbkFdtCells (Reg, 2); Bytes = BbkFdtCells (Reg + 2, 2);
-    if ((Start != 0x80000000ULL) || (Bytes < 0xF0000000ULL) ||
+    // SM-X200 has 3 GiB: lk reports 0xBFFFF000 bytes from 0x80000000.
+    if ((Start != 0x80000000ULL) || (Bytes < 0xB0000000ULL) ||
         (Bytes > SIZE_4GB) || (Bytes > MAX_UINT64 - Start)) { return EFI_COMPROMISED_DATA; }
     Memory->physical_start = Start;
     Memory->physical_end = bbkMemoryFloor (Start + Bytes);

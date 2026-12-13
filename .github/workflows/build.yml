@@ -100,7 +100,17 @@ jobs:
       - name: Clone UniXNU core (UniXNU.efi + UniXNUDxe + DarwinBoot)
         run: |
           set -eux
-          git clone -q --depth 1 --recurse-submodules --shallow-submodules https://github.com/UniXNU/UniXNU.git UniXNU
+          # Same core snapshot and DarwinBoot as the kernel build (macos.yml): the
+          # payload's ADT asks for the board loader's physical-memory handoff, which
+          # stock DarwinBoot does not have (it fails with Out of Resources).
+          git init -q UniXNU
+          git -C UniXNU remote add origin https://github.com/UniXNU/UniXNU.git
+          git -C UniXNU fetch -q --depth 1 origin d8210e089792946841ca23a8ff39f3b3641b002f
+          git -C UniXNU checkout -q --detach FETCH_HEAD
+          git -C UniXNU submodule update -q --init --depth 1 drivers/DarwinBoot || git -C UniXNU submodule update -q --init drivers/DarwinBoot
+          git -C UniXNU submodule update -q --init --recursive --depth 1 || true
+          git -C UniXNU/drivers/DarwinBoot apply --unidiff-zero "$GITHUB_WORKSPACE/patches/unixnu/darwinboot-16k-window-alignment.patch"
+          python3 "$GITHUB_WORKSPACE/scripts/install-memory-handoff.py" UniXNU
           test -f UniXNU/package/UniXNUPkg/Application/UniXNU/UniXNU.inf
           test -f UniXNU/package/UniXNUPkg/Driver/UniXNUDxe/UniXNUDxe.inf
           test -f UniXNU/package/UniXNUPkg/Driver/UniXNURamDiskDxe/UniXNURamDiskDxe.inf
