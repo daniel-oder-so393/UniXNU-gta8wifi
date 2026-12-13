@@ -449,6 +449,10 @@ jobs:
             sed -i '' 's/^CONFIG_XNU_OWNER_DATA_MOUNT=y/# CONFIG_XNU_OWNER_DATA_MOUNT is not set/' "$GITHUB_WORKSPACE/device/configs/bbk-a2_defconfig"
             sed -i '' 's/^size_mib = 96$/size_mib = 56/' "$GITHUB_WORKSPACE/device/board.toml"
             # Kernel log on the panel (verbose console): no UART on this tablet.
+            # Panic message redrawn 3x large on a cleared screen (core xnu-panic-screen.c):
+            # the cracked panel cannot show the console's small text.
+            sed -i '' 's/^panic_screen = false$/panic_screen = true/' "$GITHUB_WORKSPACE/device/board.toml"
+            grep -n '^panic_screen' "$GITHUB_WORKSPACE/device/board.toml"
             # serial=3 routes the console to a UART this tablet does not have.
             sed -i '' 's/^kernel_args = \["debug=0x144", "serial=3",/kernel_args = ["-v", "debug=0x144",/' "$GITHUB_WORKSPACE/device/board.toml"
             grep -c '"-v", "debug=0x144", "amfi' "$GITHUB_WORKSPACE/device/board.toml"
