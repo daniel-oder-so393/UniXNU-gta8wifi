@@ -458,6 +458,7 @@ jobs:
             mkdir -p "$(dirname "$F")"
             curl -fsSL -o "$F" "https://raw.githubusercontent.com/UniXNU/uefi-sheng/0eb4514db0744b8136a3897ab1af93b713c2c27b/Silicon/Silicium/SiliciumPkg/Library/FrameBufferSerialPortLib/Font.h"
             test -s "$F"
+            echo "UNIXNU_UEFI=$PWD/uefi-sheng" >> "$GITHUB_ENV"
             # serial=3 routes the console to a UART this tablet does not have.
             sed -i '' 's/^kernel_args = \["debug=0x144", "serial=3",/kernel_args = ["-v", "debug=0x144",/' "$GITHUB_WORKSPACE/device/board.toml"
             grep -c '"-v", "debug=0x144", "amfi' "$GITHUB_WORKSPACE/device/board.toml"
