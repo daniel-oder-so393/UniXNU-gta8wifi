@@ -67,6 +67,10 @@ on:
         description: Build the writable APFS Data seed from the IPSW OS volume and put it in the payload
         type: boolean
         default: false
+      bringup:
+        description: First-boot payload for the recovery ramdisk (no Data mount, no seed, 56 MiB FAT)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -439,6 +443,14 @@ jobs:
         working-directory: UniXNU
         run: |
           set -eux
+          if [ "${{ inputs.bringup }}" = "true" ]; then
+            # First kernel test stops at the root mount: no owner Data volume yet,
+            # and the payload must fit the 64 MiB recovery partition.
+            sed -i '' 's/^CONFIG_XNU_OWNER_DATA_MOUNT=y/# CONFIG_XNU_OWNER_DATA_MOUNT is not set/' "$GITHUB_WORKSPACE/device/configs/bbk-a2_defconfig"
+            sed -i '' 's/^size_mib = 96$/size_mib = 56/' "$GITHUB_WORKSPACE/device/board.toml"
+            grep -n 'OWNER_DATA_MOUNT' "$GITHUB_WORKSPACE/device/configs/bbk-a2_defconfig"
+            grep -n '^size_mib' "$GITHUB_WORKSPACE/device/board.toml"
+          fi
           ./unixnu defconfig bbk-a2_defconfig -D "$GITHUB_WORKSPACE/device"
           ./unixnu status -D "$GITHUB_WORKSPACE/device" | tee "$GITHUB_WORKSPACE/status.txt"
 
@@ -654,6 +666,10 @@ jobs:
           set -euxo pipefail
           # macOS ships bash 3.2, where expanding an empty array under `set -u`
           # fails; keep the optional argument in a plain string instead.
+          if [ "${{ inputs.bringup }}" = "true" ]; then
+            ./unixnu build payload 2>&1 | tee "$GITHUB_WORKSPACE/payload.log"
+            exit 0
+          fi
           if [ "${{ inputs.data_seed }}" != "true" ]; then
             # Derivation runs only need the kernel; the owner Data mount config
             # makes the payload step require a Data seed that is not built here.

@@ -12,10 +12,10 @@
 	model = "Samsung Galaxy Tab A8 (SM-X200)";
 	compatible = "samsung,gta8wifi", "sprd,ums512";
 
-	/* Lower bound only; the installed RAM size has not been read yet. */
+	/* 3 GiB: lk logs "mem total size is 0xbffff000" and fixes up this node. */
 	memory@80000000 {
 		device_type = "memory";
-		reg = <0 0x80000000 0 0x80000000>;
+		reg = <0 0x80000000 0 0xc0000000>;
 	};
 
 	chosen {

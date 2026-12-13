@@ -85,7 +85,10 @@ gMemoryDescriptor[] = {
   {"cboot secboot",      0x9A000000, 0x03000000, AddMem,  MEM_RES, UNCACHEABLE,   Reserv, UNCACHED_UNBUFFERED_XN},
   {"cboot BMP",          0x9D000000, 0x01000000, AddMem,  MEM_RES, UNCACHEABLE,   Reserv, UNCACHED_UNBUFFERED_XN},
 
-  {"Darwin E",           0xA0000000, 0x20000000, AddMem,  SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK_XN},
+  // lk loads the boot image ramdisk (the UniXNU payload FAT) here ("boot
+  // ramdisk ... locate to 0xa0000000"); keep DXE allocations off it.
+  {"Recovery ramdisk",   0xA0000000, 0x04000000, AddMem,  MEM_RES, WRITE_BACK_XN, Reserv, WRITE_BACK_XN},
+  {"Darwin E",           0xA4000000, 0x1C000000, AddMem,  SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK_XN},
 
   {"High DRAM 0",        0xC0000000, 0x232AE000, AddMem,  SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK_XN},
 

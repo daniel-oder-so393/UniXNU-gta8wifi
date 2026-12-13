@@ -110,7 +110,7 @@ volume = "UNIXNU"
 size_mib = 96
 loader = "firmware"
 title = "UniXNU BBK A2/X2"
-dram_size = "0x100000000"
+dram_size = "0xC0000000"  # 3 GiB: lk "mem total size is 0xbffff000"
 panic_screen = false
 timeout = 0
 # M70 diagnosis: retain complete exit reasons for the early userspace processes.
@@ -141,8 +141,8 @@ root_match_volume_uuid = "04769D26-2CA0-4825-B443-E2E5F88300F2"
 # SHNGROOT manifest (SHA384 of the OwnerBootSet domain); the seed builder puts
 # the original IPSW's Firmware/all_flash tree under the same directory.
 preboot_manifest_hash = "0AF4F61D24CBA408AE4E1B88C69881A4776BB65F52F75B3196D1C5CFDDD0AAC36FCEEB34CD6521E6E641EC3AB1EA0454"
-dram_size = "0x100000000"
-owned_memory_size = "0x100000000"
+dram_size = "0xC0000000"  # 3 GiB: lk "mem total size is 0xbffff000"
+owned_memory_size = "0xC0000000"
 physical_memory_map = true
 psci_method = "smc"
 cpu_regs = "0,0x100,0x200,0x300,0x400,0x500,0x600,0x700"
