@@ -346,9 +346,19 @@ jobs:
       - name: Install host tools
         run: |
           set -eux
-          brew install llvm lld mtools dtc
-          command -v unifdef || brew install unifdef
-          export PATH="$(brew --prefix llvm)/bin:$(brew --prefix lld)/bin:$PATH"
+          if command -v brew >/dev/null; then
+            brew install llvm lld mtools dtc
+            command -v unifdef || brew install unifdef
+            export PATH="$(brew --prefix llvm)/bin:$(brew --prefix lld)/bin:$PATH"
+          else
+            # Self-hosted Intel Mac with MacPorts (Homebrew builds no Intel bottles any more). The owner installs
+            # clang-NN lld-NN mtools dtc unifdef once and links /usr/local/opt/{llvm,lld} to
+            # /opt/local/libexec/llvm-NN, the keg-only place the unixnu driver already searches; Xcode's clang
+            # stays first on PATH as on the hosted runners.
+            test -x /usr/local/opt/llvm/bin/llvm-objcopy && test -x /usr/local/opt/lld/bin/ld.lld
+            echo /opt/local/bin >> "$GITHUB_PATH"
+            export PATH="/usr/local/opt/llvm/bin:/usr/local/opt/lld/bin:/opt/local/bin:$PATH"
+          fi
           clang --version | head -n 1
           ld.lld --version | head -n 1
           mformat --version 2>/dev/null | head -n 1 || true
