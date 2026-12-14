@@ -38,6 +38,7 @@ on:
           - macos-15
           - macos-26-intel
           - macos-15-intel
+          - self-hosted
         default: macos-26
       xcode:
         description: Xcode version on the selected runner (/Applications/Xcode_<version>.app; Xcode 16.x rejects -Wno-unnecessary-virtual-specifier under -Werror)
@@ -297,6 +298,8 @@ jobs:
           else
             chosen=$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | tail -n 1)
           fi
+          # A self-hosted Mac usually has a plain Xcode.app.
+          if [ -z "$chosen" ] && [ -d /Applications/Xcode.app ]; then chosen=/Applications/Xcode.app; fi
           test -n "$chosen"
           echo "DEVELOPER_DIR=$chosen/Contents/Developer" >> "$GITHUB_ENV"
           echo "Selected Xcode: $chosen"
