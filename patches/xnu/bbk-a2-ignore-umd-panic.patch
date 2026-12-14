@@ -7,7 +7,7 @@
 +		/* usermanagerd panics on this board because the Data volume has no
 +		 * first-boot user sessions.  Hand the failure back to the caller
 +		 * instead of halting the machine. */
-+		if (message && strncmp(message, "UserManagement", 14) == 0) {
++		if (message && (strncmp(message, "UserManagement", 14) == 0 || strncmp(message, "FAILED TO FIND DISKNODE", 23) == 0)) {
 +			printf("bbk: ignoring userspace panic: %s\n", message);
 +			return EBUSY;
 +		}
