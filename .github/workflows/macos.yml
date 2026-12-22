@@ -312,11 +312,12 @@ jobs:
           if [ -d "$preferred" ]; then
             chosen="$preferred"
           else
-            chosen=$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | tail -n 1)
+            chosen=$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | tail -n 1) || true
           fi
           # A self-hosted Mac usually has a plain Xcode.app.
           if [ -z "$chosen" ] && [ -d /Applications/Xcode.app ]; then chosen=/Applications/Xcode.app; fi
-          test -n "$chosen"
+          test -n "$chosen" || { echo "::error::no Xcode in /Applications"; exit 1; }
+          export DEVELOPER_DIR="$chosen/Contents/Developer"
           echo "DEVELOPER_DIR=$chosen/Contents/Developer" >> "$GITHUB_ENV"
           echo "Selected Xcode: $chosen"
           xcodebuild -version
