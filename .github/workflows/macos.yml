@@ -91,6 +91,21 @@ jobs:
       UNIXNU_IPSW: ${{ inputs.ipsw_url }}
       UNIXNU_UNIQUE_CHIP_ID: ${{ inputs.unique_chip_id }}
     steps:
+      - name: Prepare a self-hosted Mac
+        if: runner.environment == 'self-hosted'
+        run: |
+          set -eux
+          # A self-hosted workspace survives between runs; the clone below needs a fresh directory.
+          rm -rf "${GITHUB_WORKSPACE:?}/UniXNU"
+          export PATH="/opt/local/bin:/usr/local/bin:$PATH"
+          for t in git cmake ninja unifdef dtc mcopy python3.13; do
+            command -v "$t" || { echo "::error::$t is not installed on this Mac"; exit 1; }
+          done
+          # setup-python installs through sudo on macOS, which the runner does not have.
+          mkdir -p "$RUNNER_TEMP/bin"
+          ln -sf "$(command -v python3.13)" "$RUNNER_TEMP/bin/python3"
+          printf '%s\n' /usr/local/bin /opt/local/bin "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
       - name: Check out the device repository
         uses: actions/checkout@v4
         with:
@@ -219,6 +234,7 @@ jobs:
           du -sh UniXNU
 
       - uses: actions/setup-python@v5
+        if: runner.environment != 'self-hosted'
         with:
           python-version: "3.13"
 
@@ -352,7 +368,7 @@ jobs:
             export PATH="$(brew --prefix llvm)/bin:$(brew --prefix lld)/bin:$PATH"
           else
             # Self-hosted Intel Mac with MacPorts (Homebrew builds no Intel bottles any more). The owner installs
-            # clang-NN lld-NN mtools dtc unifdef once and links /usr/local/opt/{llvm,lld} to
+            # clang-NN (it includes lld) mtools dtc unifdef once and links /usr/local/opt/{llvm,lld} to
             # /opt/local/libexec/llvm-NN, the keg-only place the unixnu driver already searches; Xcode's clang
             # stays first on PATH as on the hosted runners.
             test -x /usr/local/opt/llvm/bin/llvm-objcopy && test -x /usr/local/opt/lld/bin/ld.lld
