@@ -123,6 +123,14 @@ jobs:
           git -C UniXNU rev-parse HEAD
           test -f UniXNU/scripts/unixnu/cli.py
           test -f UniXNU/package/UniXNUPkg/Application/UniXNU/UniXNU.inf
+          # A connection cut inside a range raises HTTPException, which the core does not retry.
+          perl -pi -e 's/^import hashlib$/import hashlib\nimport http.client/; s/retries=4\)/retries=8)/; s/except \(OSError, urllib\.error\.URLError\):/except (OSError, http.client.HTTPException):/' UniXNU/scripts/unixnu/ipsw.py
+          grep -q 'except (OSError, http.client.HTTPException):' UniXNU/scripts/unixnu/ipsw.py
+          if [ "$RUNNER_ENVIRONMENT" = self-hosted ]; then
+            # Keep the extracted IPSW members (4.9 GB) on the Mac between runs.
+            mkdir -p "$HOME/unixnu-cache/ipsw" UniXNU/out
+            ln -s "$HOME/unixnu-cache/ipsw" UniXNU/out/ipsw
+          fi
           # Upstream gitlinks occasionally name commits that the component
           # repository no longer advertises ("upload-pack: not our ref"), which
           # fails a recursive clone.  Initialise every submodule; when its
@@ -843,6 +851,25 @@ jobs:
           if [ "$TOTAL" -gt 36700160 ]; then
             echo "::warning::boot.img estimate $TOTAL exceeds the 35 MiB boot partition; repartition or shrink the payload"
           fi
+
+      - name: Keep the packed payload on a self-hosted Mac
+        if: ${{ runner.environment == 'self-hosted' && inputs.upload_images }}
+        run: |
+          set -eux
+          mkdir -p "$HOME/unixnu-cache/result"
+          cp UniXNU/out/*/*/*/payload/payload.* UniXNU/out/*/*/*/kernel/kernel.macho "$HOME/unixnu-cache/result/"
+
+      - name: Upload packed payload (Apple-derived)
+        if: ${{ inputs.upload_images }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: payload-packed
+          path: |
+            UniXNU/out/*/*/*/payload/payload.packed
+            UniXNU/out/*/*/*/payload/payload.json
+          if-no-files-found: warn
+          retention-days: 3
+          compression-level: 0
 
       - name: Upload build logs
         if: always()
