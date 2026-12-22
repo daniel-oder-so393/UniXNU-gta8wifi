@@ -373,7 +373,13 @@ jobs:
             # /opt/local/libexec/llvm-NN, the keg-only place the unixnu driver already searches; Xcode's clang
             # stays first on PATH as on the hosted runners.
             test -x /usr/local/opt/llvm/bin/llvm-objcopy && test -x /usr/local/opt/lld/bin/ld.lld
-            echo /opt/local/bin >> "$GITHUB_PATH"
+            # Several build scripts ask `brew --prefix llvm` or look for these tools on PATH; clang stays Xcode's.
+            printf '%s\n' '#!/bin/sh' '[ "$1" = --prefix ] && [ -d "/usr/local/opt/$2/bin" ] && echo "/usr/local/opt/$2"' > "$RUNNER_TEMP/bin/brew"
+            chmod +x "$RUNNER_TEMP/bin/brew"
+            for t in llvm-objcopy llvm-objdump llvm-nm llvm-size llvm-readelf ld.lld; do
+              test -x "/usr/local/opt/llvm/bin/$t"
+              ln -sf "/usr/local/opt/llvm/bin/$t" "$RUNNER_TEMP/bin/$t"
+            done
             export PATH="/usr/local/opt/llvm/bin:/usr/local/opt/lld/bin:/opt/local/bin:$PATH"
           fi
           clang --version | head -n 1
